@@ -1,0 +1,14 @@
+{
+    "ncore": 4,
+    "nsim": 16,
+    "ncpu": 20,
+    "head": null,
+    "env": null,
+    "vasp_gam": "singularity run ~/container/vasp_6.4.2_oneapi_2690v2.sif mpirun -genv OMP_NUM_THREADS=1 vasp_gam",
+    "vasp_ncl": "singularity run ~/container/vasp_6.4.2_oneapi_2690v2.sif mpirun -genv OMP_NUM_THREADS=1 vasp_ncl",
+    "vasp_std": "singularity run ~/container/vasp_6.4.2_oneapi_2690v2.sif mpirun -genv OMP_NUM_THREADS=1 vasp_std",
+	"zfs": "/home/duguex/.conda/envs/zfs/bin/mpirun -np 16 /home/duguex/.conda/envs/zfs/bin/python -O ~/container/zfs/run.py -p CONTCAR -w WAVECAR -k 1 -s 1 -g && rm WAVECAR CHG*;",
+    "master": "homelab",
+    "speed": 1,
+    "bias": 100
+}

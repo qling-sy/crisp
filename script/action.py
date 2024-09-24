@@ -1,0 +1,495 @@
+from misc import color, dumpStatus
+from tqdm import tqdm
+import json
+import os
+import pandas as pd
+import time
+import uuid
+import yaml
+from jobQuery import findJob, getJsonPathList, rcTmpPath, hotPath, donePath
+from pymatgen.io.vasp import Vasprun
+
+
+pd.set_option("display.max_rows", None)
+pd.options.display.float_format = "{:.2f}".format
+anykey = "Press any key but 'a' to continue. "
+
+
+def vaspInputCheck(tarPath):
+    # tarPath have INCAR, POSCAR, POTCAR, KPOINTS
+    if all(os.path.exists(f"{tarPath}/{i}") for i in ["INCAR", "POSCAR", "POTCAR", "KPOINTS"]):
+        return True
+    else:
+        return False
+
+
+# self.saveJson(f"{self.workdir}/partitionStatus.json", partitionStatusAsDict)
+def showPartition():
+    if os.path.exists(f"{rcTmpPath}/partitionStatus.json"):
+        print(10 * "=" + " Partition Status " + 10 * "=")
+        partitionStatus = json.load(open(f"{rcTmpPath}/partitionStatus.json"))
+        df = pd.DataFrame(partitionStatus)
+        # cluster partition busyness
+        # homelab 2690v2 99
+        df.columns = ["cluster", "partition", "busyness"]
+        print(df)
+
+
+def showJob(uuid):
+    jsonPathList = getJsonPathList(hotPath) + getJsonPathList(donePath)
+    for jsonPath in jsonPathList:
+        jsonName = os.path.basename(jsonPath)
+        if jsonName.startswith(uuid):
+            jobInfo = json.load(open(jsonPath))
+            print(10 * "=" + " Job Info " + 10 * "=")
+            for key, value in jobInfo.items():
+                print(f"{key}: {color.red}{value}{color.reset}")
+            break
+
+
+def removeJob(jsonPath):
+    jobInfo = json.load(open(jsonPath))
+    jobName = os.path.basename(jsonPath)
+    print(f"Remove job {color.red}{jobName}{color.reset} in {color.red}{jobInfo['submitDir']}{color.reset}?")
+    # This will kill the job, remove both remote and local files, and remove the json file
+    if input(anykey) == "a":
+        return
+    killJob(jsonPath)
+    os.system(f"rm -r {jobInfo['submitDir']}")
+    os.remove(jsonPath)
+    print("Done.")
+
+
+def removeAll(tarPath):
+    # check path
+    assert os.path.exists(tarPath), f"{tarPath} not exists."
+    fullSourcePath = os.path.abspath(tarPath)
+    jsonPathList = getJsonPathList(hotPath) + getJsonPathList(donePath)
+    for jsonPath in jsonPathList:
+        jobInfo = json.load(open(jsonPath))
+        if jobInfo["submitDir"].startswith(fullSourcePath):
+            removeJob(jsonPath)
+
+
+def moveJob(jsonPath, tarPath):
+    jobInfo = json.load(open(jsonPath))
+    jobName = os.path.basename(jsonPath)
+    fullTarPath = os.path.abspath(tarPath)
+    print(
+        f"Move job {color.red}{jobName}{color.reset} from {color.red}{jobInfo['submitDir']}{color.reset} to {color.red}{fullTarPath}{color.reset}?"
+    )
+    if input(anykey) == "a":
+        return
+    os.system(f"mv {jobInfo['submitDir']} {fullTarPath}")
+    jobInfo["submitDir"] = fullTarPath
+    json.dump(jobInfo, open(jsonPath, "w"), indent=4)
+    print("Done.")
+
+
+def moveAll(sourcePath, tarPath):
+    # check paths
+    assert os.path.exists(sourcePath), f"{sourcePath} not exists."
+    # mkdir tarPath
+    if os.path.exists(tarPath):
+        print(f"{tarPath} already exists.")
+        if input("Overwrite? [y/n]") == "y":
+            os.system(f"rm -r {tarPath}")
+        else:
+            return
+    fullSourcePath = os.path.abspath(sourcePath)
+    jsonPathList = getJsonPathList(hotPath) + getJsonPathList(donePath)
+    for jsonPath in jsonPathList:
+        jobInfo = json.load(open(jsonPath))
+        if jobInfo["submitDir"].startswith(fullSourcePath):
+            _tarPath = jobInfo["submitDir"].replace(fullSourcePath, tarPath)
+            moveJob(jsonPath, _tarPath)
+
+
+def getOutofDateJob():
+    jsonPathList = getJsonPathList(hotPath) + getJsonPathList(donePath)
+    submitDir_JsonMapping = {}
+    outOfDate = []
+    for jsonPath in tqdm(jsonPathList):
+        try:
+            jobInfo = json.load(open(jsonPath))
+            if jobInfo["submitDir"] in submitDir_JsonMapping:
+                # take the latest job for each submitDir
+                if jobInfo["submitTime"] > submitDir_JsonMapping[jobInfo["submitDir"]]["submitTime"]:
+                    outOfDate.append(submitDir_JsonMapping[jobInfo["submitDir"]]["jsonPath"])
+                    submitDir_JsonMapping[jobInfo["submitDir"]].update({"jsonPath": jsonPath, "submitTime": jobInfo["submitTime"]})
+                else:
+                    outOfDate.append(jsonPath)
+            else:
+                submitDir_JsonMapping[jobInfo["submitDir"]] = {
+                    "jsonPath": jsonPath,
+                    "submitTime": jobInfo["submitTime"],
+                }
+        except Exception as e:
+            print(f"Error in {jsonPath}")
+            print(e)
+            continue
+
+    if outOfDate:
+        print("One job in each directory. Leave the latest one and remove others?")
+        if input(anykey) == "a":
+            return outOfDate
+        else:
+            for jsonPath in tqdm(outOfDate):
+                tqdm.write(f"Removing {jsonPath}")
+                os.remove(jsonPath)
+            return []
+    else:
+        return []
+
+
+def checkJobByPath(submitDir):
+    if not os.path.exists(submitDir):
+        isConverged = "lost 作业路径丢失"
+    elif not os.path.exists(os.path.join(submitDir, "vasprun.xml")):
+        isConverged = "miss 未找到vasprun.xml"
+    else:
+        try:
+            vasprun = Vasprun(os.path.join(submitDir, "vasprun.xml"))
+            converged = vasprun.converged
+            converged_electronic = vasprun.converged_electronic
+            # converged_ionic = vasprun.converged_ionic
+            if converged:
+                isConverged = "totally"
+            elif converged_electronic:
+                isConverged = "partly 离子步未收敛"
+            else:
+                isConverged = "notabit 电子步未收敛"
+        except:
+            isConverged = "failed 未知错误"
+    return isConverged
+
+
+def checkJobByJson(jsonPath):
+    jobInfo = json.load(open(jsonPath))
+    if "converge" in jobInfo:
+        return jobInfo["converge"]
+    else:
+        isConverged = checkJobByPath(jobInfo["submitDir"])
+
+    jobInfo.update({"converge": isConverged})
+    json.dump(jobInfo, open(jsonPath, "w"), indent=4)
+    dumpStatus(jobInfo["submitDir"], jobInfo["converge"])
+    return isConverged
+
+
+def check():
+    outOfDate = getOutofDateJob()
+    jsonPathList = getJsonPathList(donePath)
+    classifiedJob = {}
+
+    for jsonPath in tqdm(jsonPathList):
+        try:
+            isConverged = checkJobByJson(jsonPath)
+            if isConverged not in classifiedJob:
+                classifiedJob[isConverged] = []
+            classifiedJob[isConverged].append(jsonPath)
+        except Exception as e:
+            print(f"Error in {jsonPath}")
+            print(e)
+            continue
+
+    classifiedJob.pop("totally", None)
+
+    if outOfDate:
+        classifiedJob["outOfDate 重复/过时计算"] = outOfDate
+        for reason in classifiedJob:
+            if reason == "outOfDate 重复/过时计算":
+                continue
+            else:
+                classifiedJob[reason] = list(set(classifiedJob[reason]) - set(outOfDate))
+
+    if any(classifiedJob.values()):
+        print(10 * "=" + " Manual Check Required " + 10 * "=")
+
+    for reason in classifiedJob:
+        print(f"{reason}:")
+        for jsonPath in classifiedJob[reason]:
+            print(f"{color.red}{jsonPath}{color.reset}")
+
+    json.dump(classifiedJob, open(f"{rcTmpPath}/jsonPathClassified.json", "w"), indent=4)
+
+
+def showBundle():
+    statusDict = {}
+    for path in os.listdir():
+        if os.path.isdir(path) and vaspInputCheck(path):
+            if os.path.exists(f"{path}/status.json"):
+                isConverged = json.load(open(f"{path}/status.json"))["status"]
+            else:
+                isConverged = checkJobByPath(path)
+                # dont save status.json here
+            if isConverged not in statusDict:
+                statusDict[isConverged] = []
+            statusDict[isConverged].append(path)
+
+    displayDict = {}
+    for key in statusDict:
+        for value in statusDict[key]:
+            displayDict[value] = key
+    df = pd.DataFrame(displayDict.items(), columns=["submitDir", "status"])
+    print(df)
+    total = df.shape[0]
+    # count for status = "totally"
+    totally = df[df["status"] == "totally"].shape[0]
+    print(f"completed: {totally/total*100} %")
+
+    return statusDict
+
+
+def show():
+    check()
+    classifiedJob = json.load(open(f"{rcTmpPath}/jsonPathClassified.json"))
+    jsonPathList = getJsonPathList(hotPath) + sum(classifiedJob.values(), [])
+    jobInfoList = []
+    for jsonPath in tqdm(jsonPathList):
+        jobInfo = json.load(open(jsonPath))
+        jobInfo.update({"uuid": os.path.basename(jsonPath).split("-")[0]})
+        jobInfo.update({"submitDir": "/".join(jobInfo["submitDir"].split("/")[-3:])[:30]})
+
+        for key in ["submitTime", "updateTime"]:
+            if key in jobInfo:
+                jobInfo[key] = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(jobInfo[key]))
+        jobInfoList.append(jobInfo)
+
+    if jobInfoList:
+        print(10 * "=" + " Job Status " + 10 * "=")
+        df = pd.DataFrame(jobInfoList).sort_values(by="status", ascending=False)
+        df = df[
+            [
+                "uuid",
+                "submitDir",
+                "submitTime",
+                "updateTime",
+                "jobID",
+                "runServerName",
+                "partition",
+                "status",
+                "converge",
+            ]
+        ]
+        print(df)
+    return jobInfoList
+
+
+def killJob(jsonPath):
+    jobInfo = json.load(open(jsonPath))
+    jobName = os.path.basename(jsonPath)
+    # change status
+    # cancel job
+    # remove remote dir
+    # remove json file
+    if jobInfo["status"] in ["KILL", "CALLBACK"]:
+        return
+
+    print(f"Kill job {color.red}{jobName}{color.reset} in {color.red}{jobInfo['submitDir']}{color.reset}?")
+    if input(anykey) == "a":
+        return
+    jobInfo["status"] = "KILL"
+    json.dump(jobInfo, open(jsonPath, "w"), indent=4)
+    dumpStatus(jobInfo["submitDir"], jobInfo["status"])
+    print("Done.")
+
+
+def kill(tagDict, submitDir):
+    # kill jobs by change its status to "KILL"
+    # find the job by uuid or path first
+    jsonInHotPath = getJsonPathList(hotPath)
+
+    jsonPathList = []
+    if tagDict["unknown"] != []:
+        for uuid in tagDict["unknown"]:
+            jsonPathList += findJob(jsonInHotPath, uuid=uuid)
+    else:
+        print("No uuid is provided. Using current directory.")
+        jsonPathList += findJob(jsonInHotPath, submitDir)
+
+    for jsonPath in jsonPathList:
+        killJob(jsonPath)
+
+
+def callbackJob(jsonPath):
+    jobInfo = json.load(open(jsonPath))
+    jobName = os.path.basename(jsonPath)
+
+    if jobInfo["status"] != "CALLBACK":
+        print(f"Job {color.red}{jobName}{color.reset} is not finished yet.")
+        return
+
+    print(
+        f"Call back job {color.red}{jobName}{color.reset} in {color.red}{jobInfo['submitDir']}{color.reset} from {color.red}{jobInfo['runServerName']}:{jobInfo['runDir']}{color.reset}?"
+    )
+    if input(anykey) == "a":
+        return
+
+    jobInfo["status"] = "DONE"
+    if "large" not in jobInfo["tags"]:
+        jobInfo["tags"].append("large")
+    jobInfo.pop("converge", None)
+    json.dump(jobInfo, open(jsonPath, "w"), indent=4)
+    dumpStatus(jobInfo["submitDir"], jobInfo["status"])
+    os.system(f"mv {os.path.join(donePath,jobName)} {os.path.join(hotPath,jobName)}")
+    print("The callback rquest is already sent. It can take minutes for transferring files.")
+
+
+def callback(tagDict, submitDir):
+    jsonPathList = []
+    jsonInDonePath = getJsonPathList(donePath)
+    if tagDict["unknown"] != []:
+        for uuid in tagDict["unknown"]:
+            jsonPathList += findJob(jsonInDonePath, uuid=uuid)
+    else:
+        print("No uuid is provided. Dealing job in the current directory.")
+        jsonPathList += findJob(jsonInDonePath, submitDir)
+
+    for jsonPath in jsonPathList:
+        callbackJob(jsonPath)
+
+
+def rerunJob(jsonPath):
+    jobInfo = json.load(open(jsonPath))
+    jobName = os.path.basename(jsonPath)
+
+    if jobInfo["status"] != "CALLBACK":
+        print(f"Job {color.red}{jobName}{color.reset} is not finished yet.")
+        return
+
+    print(f"Rerun job {color.red}{jobName}{color.reset} in {color.red}{jobInfo['submitDir']}{color.reset}?")
+    if input(anykey) == "a":
+        return
+
+    jobInfo["status"] = "SUBMIT"
+    jobInfo["submitTime"] = time.time()
+    jobInfo["tags"].append("rerun")
+    for i in ["runServerName", "partition", "runDir", "jobID", "converge"]:
+        jobInfo.pop(i, None)
+
+    # CONTCAR exists and not empty, then copy it to POSCAR
+    if os.path.exists(f"{jobInfo['submitDir']}/CONTCAR") and os.path.getsize(f"{jobInfo['submitDir']}/CONTCAR") > 0:
+        os.system(f"cp '{jobInfo['submitDir']}/CONTCAR' '{jobInfo['submitDir']}/POSCAR'")
+
+    json.dump(jobInfo, open(jsonPath, "w"), indent=4)
+    dumpStatus(jobInfo["submitDir"], jobInfo["status"])
+    os.system(f"mv {os.path.join(donePath,jobName)} {os.path.join(hotPath,jobName)}")
+    print("Done.")
+
+
+def rerun(tagDict, submitDir):
+    jsonPathList = []
+    jsonInDonePath = getJsonPathList(donePath)
+    if tagDict["unknown"] != []:
+        for uuid in tagDict["unknown"]:
+            jsonPathList += findJob(jsonInDonePath, uuid=uuid)
+
+    elif os.path.exists(f"{rcTmpPath}/jsonPathClassified.json"):
+        print("Updating job status ...")
+        jsonPathClassified = json.load(open(f"{rcTmpPath}/jsonPathClassified.json"))
+        jsonPathList += (
+            jsonPathClassified["failed 未知错误"] + jsonPathClassified["partly 离子步未收敛"] + jsonPathClassified["miss 未找到vasprun.xml"]
+        )
+    else:
+        jsonPathList += findJob(jsonInDonePath, submitDir)
+
+    for jsonPath in jsonPathList:
+        rerunJob(jsonPath)
+
+
+def submit(tagDict, submitDir):
+    jobInfo = {
+        "submitDir": submitDir,
+        "tags": list(tagDict.values()),
+        "status": "SUBMIT",
+        "app": tagDict["app"],
+        "submitTime": time.time(),
+    }
+    # remove empty tags
+    jobInfo["tags"] = [i for i in jobInfo["tags"] if i]
+    if tagDict["partition"] != "":
+        jobInfo["partition"] = tagDict["partition"]
+
+    id = uuid.uuid4()
+    print(f"Job {color.red}{id}{color.reset} in {color.red}{submitDir}{color.reset} is submitted.")
+    json.dump(jobInfo, open(f"{hotPath}/{id}.json", "w"), indent=4)
+    dumpStatus(jobInfo["submitDir"], jobInfo["status"])
+
+
+def chain(tagDict, submitDir):
+    # read defect_in.yaml and get all the calculations
+    # show the status of all the calculations
+    # copy POSCAR to the calculation that is ready to submit
+    # give the path of calculations that are ready to submit
+
+    assert os.path.exists("defect_in.yaml"), "defect_in.yaml does not exist."
+    defect_in = yaml.safe_load(open("defect_in.yaml", "r"))
+    if os.path.exists("complex_defect_in.yaml"):
+        complex_defect_in = yaml.safe_load(open("complex_defect_in.yaml", "r"))
+        defect_in.update(complex_defect_in)
+
+    progress = []
+
+    for name, valence in defect_in.items():
+        # recommended_valence is the middle value of the valence range
+        valence.sort()
+        length = len(valence)
+        chain1 = valence[: length // 2 + 1]
+        chain2 = valence[length // 2 :][::-1]
+
+        for c in [chain1, chain2]:
+            subProgress = []
+            # update
+            for v in c:
+                submitDir = f"{name}_{v}"
+                status = "ready"
+                try:
+                    status = json.load(open(f"{submitDir}/status.json"))["status"]
+                except:
+                    pass
+                subProgress.append(
+                    {
+                        "name": name,
+                        "valence": v,
+                        "status": status,
+                        "submitDir": submitDir,
+                    }
+                )
+
+            # submit
+            for i, p in enumerate(subProgress[:-1]):
+                status = p["status"]
+                submitDir = p["submitDir"]
+                nextStatus = subProgress[i + 1]["status"]
+                nextSubmitDir = subProgress[i + 1]["submitDir"]
+
+                if i == 0:
+                    if status == "ready":
+                        submit(tagDict, submitDir)
+                if status == "totally" and nextStatus == "ready":
+                    os.system(f"cp {submitDir}/CONTCAR {nextSubmitDir}/POSCAR")
+                    submit(tagDict, nextSubmitDir)
+
+            subProgress = []
+            # update again
+            for v in c:
+                submitDir = f"{name}_{v}"
+                status = "ready"
+                try:
+                    status = json.load(open(f"{submitDir}/status.json"))["status"]
+                except:
+                    pass
+                subProgress.append(
+                    {
+                        "name": name,
+                        "valence": v,
+                        "status": status,
+                        "submitDir": submitDir,
+                    }
+                )
+
+            progress += subProgress
+
+    df = pd.DataFrame(progress)
+    print(df)

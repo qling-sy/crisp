@@ -1,0 +1,23 @@
+{
+    "nickname": "homelab",
+    "host": "114.214.207.135",
+    "username": "duguex",
+    "password": "zaqwsx",
+    "port": 9022,
+    "totp_secret": null,
+    "workdir": "/home/duguex/rc-tmp",
+    "slave": [
+        "hh20",
+        "micro",
+        "homelab",
+        "ckduan2"
+    ],
+    "resource_manager": "slurm",
+    "partitions": [
+        "2690v2",
+        "7R12",
+		"p100",
+        "6138"
+    ],
+    "python": "/home/duguex/.conda/envs/pydefect/bin/python"
+}

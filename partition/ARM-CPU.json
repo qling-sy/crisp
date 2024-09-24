@@ -1,0 +1,14 @@
+{
+    "ncore": 8,
+    "nsim": 16,
+    "ncpu": 96,
+    "head": null,
+    "env": "module load vasp/6.3.2/openmpi_4.0.5_gcc10.2_hdf51.12.2",
+    "vasp_gam": "mpirun -mca pml ucx --mca btl ^vader,tcp,openib,uct -x UCX_NET_DEVICES=mlx5_0:1 vasp_gam",
+    "vasp_ncl": "mpirun -mca pml ucx --mca btl ^vader,tcp,openib,uct -x UCX_NET_DEVICES=mlx5_0:1 vasp_ncl",
+    "vasp_std": "mpirun -mca pml ucx --mca btl ^vader,tcp,openib,uct -x UCX_NET_DEVICES=mlx5_0:1 vasp_std",
+	"zfs": "~/.conda/envs/zfs/bin/mpirun -np 81 ~/.conda/envs/zfs/bin/python -O ~/container/zfs/run.py -p CONTCAR -w WAVECAR -k 1 -s 1 -g && rm WAVECAR CHG*;",
+    "master": "hh20",
+    "speed": 1.5,
+    "bias": 0
+}

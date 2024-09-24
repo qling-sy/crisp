@@ -1,0 +1,16 @@
+{
+    "nickname": "T420-2",
+    "host": "114.214.207.135",
+    "username": "c606",
+    "password": "physics606",
+    "port": 9025,
+    "totp_secret": null,
+    "workdir": "/home/c606/rc-tmp",
+    "slave": [
+        "micro",
+        "ckduan2"
+    ],
+    "resource_manager": "slurm",
+    "partitions": [],
+    "python": "/home/c606/.conda/envs/defect/bin/python"
+}

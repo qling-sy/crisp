@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+
+import argparse
+from action import moveAll, removeAll, show, showPartition, showJob, showBundle
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(
+        description=f"An Interactive Interface for CRISP (Computation Resource Integration and Sharing Platform)"
+    )
+
+    parser.add_argument(
+        "-mv",
+        "--move",
+        nargs="+",
+        type=str,
+        help="Move all jobs from source path to the target path. Please specify the source path and the target path, like now -m 'sourcePath' 'targetPath'",
+    )
+    parser.add_argument(
+        "-rm",
+        "--remove",
+        help="Remove all jobs in the path. Please specify the path, like now -r 'path'",
+    )
+    parser.add_argument(
+        "-s",
+        "--show",
+        help="Show job info. Please specify the json path, like now -s 'jsonPath'. Default is to show all jobs.",
+    )
+    parser.add_argument(
+        "-sp", "--showPartition", action="store_true", help="Show partition status."
+    )
+    parser.add_argument(
+        "-sj",
+        "--showJob",
+        type=str,
+        help="Show job info. Please specify the uuid of the job, like now -sj 'uuid'",
+    )
+    parser.add_argument(
+        "-sb", "--showBundle", action="store_true", help="Show bundle info in pwd."
+    )
+
+    args = parser.parse_args()
+
+    if args.move:
+        moveAll(args.move[0], args.move[1])
+    elif args.remove:
+        removeAll(args.remove)
+    elif args.showPartition:
+        showPartition()
+    elif args.showJob:
+        showJob(args.showJob)
+    elif args.showBundle:
+        showBundle()
+    else:
+        show()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,18 @@
+{
+    "nickname": "micro",
+    "host": "114.214.207.167",
+    "username": "ckduan",
+    "password": "lIZ@7U$OE%",
+    "port": 22,
+    "totp_secret": null,
+    "workdir": "/share/home/ckduan/rc-tmp",
+    "slave": [
+        "micro",
+        "ckduan2"
+    ],
+    "resource_manager": "slurm",
+    "partitions": [
+        "compute"
+    ],
+    "python": "/share/home/ckduan/anaconda3/envs/rc/bin/python"
+}

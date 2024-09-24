@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+# This is a script running on every login node of the cluster.
+# It is used to write down the job information by tags to a json file in a specific directory.
+# There will be a daemon running on the management node, which will read the json files and submit the jobs to the cluster.
+# It is called "future" because it is compared to the traditional way of submitting jobs, which is to submit the job directly to the cluster. The job will be submitted in the future, and there will be a callback mechanism to notify the user when the job is finished.
+
+from misc import color
+import argparse
+import os
+import pandas as pd
+from action import submit, kill, callback, rerun, chain
+
+
+pd.set_option("display.max_rows", None)
+
+
+# define the tags
+
+actionList = ["submit", "kill", "callback", "rerun", "chain"]
+# optional
+appList = ["vasp_gam", "vasp_ncl", "vasp_std"]
+partitionList = [
+    "2690v2",
+    "7R12",
+    "ARM-CPU",
+    "compute",
+    "p100",
+    "smallib",
+    "smallopa",
+    "6138",
+]
+
+# large: normally, a job will be submitted without copying large files to the compute node.
+# This tag will promise to copy all the files to the compute node.
+miscList = ["large", "zfs"]
+
+
+def classifyTags(tags):
+    app = ""
+    action = "submit"
+    partition = ""
+    misc = []
+    unknownTags = []
+
+    # if there are duplicate tags for app, partition, and misc, only the last one will be taken
+    for tag in tags:
+        if tag in appList:
+            app = tag
+        elif tag in actionList:
+            action = tag
+        elif tag in partitionList:
+            partition = tag
+        elif tag in miscList:
+            misc.append(tag)
+        else:
+            unknownTags.append(tag)
+
+    # print the tags
+    print(f"app: {color.red}{app}{color.reset}")
+    print(f"action: {color.red}{action}{color.reset}")
+    print(f"partition: {color.red}{partition}{color.reset}")
+    print(f"misc: {color.red}{' '.join(misc)}{color.reset}")
+    print(f"unknown: {color.red}{' '.join(unknownTags)}{color.reset}")
+
+    if unknownTags:
+        print("Unknown tags are taken as uuid.")
+
+    return {
+        "app": app,
+        "action": action,
+        "partition": partition,
+        "misc": misc,
+        "unknown": unknownTags,
+    }
+
+
+def main():
+    # check first
+    pwd = os.getcwd()
+    parser = argparse.ArgumentParser(
+        description=f"An Interactive Interface for CRISP (Computation Resource Integration and Sharing Platform)"
+    )
+    parser.add_argument(
+        "tags",
+        nargs="+",
+        default=[],
+        type=str,
+        help=f'Specify the features of the job by tags. Supported action tags: {color.red}{" ".join(actionList)}{color.reset}. Supported app tags: {color.red}{" ".join(appList)}{color.reset}. Supported partition tags: {color.red}{" ".join(partitionList)}{color.reset}. Supported misc tags: {color.red}{" ".join(miscList)}{color.reset}.',
+    )
+
+    args = parser.parse_args()
+    tags = args.tags
+    tagDict = classifyTags(tags)
+    nameFuncMapping = {
+        "submit": submit,
+        "kill": kill,
+        "callback": callback,
+        "rerun": rerun,
+        "chain": chain,
+    }
+    nameFuncMapping[tagDict["action"]](tagDict, pwd)
+
+
+if __name__ == "__main__":
+    main()
