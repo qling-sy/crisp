@@ -15,17 +15,12 @@ def main():
         "--move",
         nargs="+",
         type=str,
-        help="Move all jobs from source path to the target path. Please specify the source path and the target path, like now -m 'sourcePath' 'targetPath'",
+        help="Move all jobs from source path to the target path. Please specify the source path and the target path, like now -mv 'sourcePath' 'targetPath'",
     )
     parser.add_argument(
         "-rm",
         "--remove",
-        help="Remove all jobs in the path. Please specify the path, like now -r 'path'",
-    )
-    parser.add_argument(
-        "-s",
-        "--show",
-        help="Show job info. Please specify the json path, like now -s 'jsonPath'. Default is to show all jobs.",
+        help="Remove all jobs in the path. Please specify the path, like now -rm 'path'",
     )
     parser.add_argument(
         "-sp", "--showPartition", action="store_true", help="Show partition status."

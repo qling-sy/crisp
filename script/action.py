@@ -408,13 +408,19 @@ def rerun(tagDict, submitDir):
 def submit(tagDict, submitDir):
     jobInfo = {
         "submitDir": submitDir,
-        "tags": list(tagDict.values()),
         "status": "SUBMIT",
         "app": tagDict["app"],
         "submitTime": time.time(),
+        "tags": [],
     }
-    # remove empty tags
-    jobInfo["tags"] = [i for i in jobInfo["tags"] if i]
+    
+    for value in tagDict.values():
+        if value:
+            if type(value) == list:
+                jobInfo["tags"] += value
+            else:
+                jobInfo["tags"].append(value)
+
     if tagDict["partition"] != "":
         jobInfo["partition"] = tagDict["partition"]
 

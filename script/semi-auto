@@ -392,10 +392,7 @@ class DefectCalculation:
                 # apply distance cutoff
                 good_index = np.where((distance > 0) & (distance < self.distance_cutoff))[0]
                 distance = distance[good_index]
-                print(_defect_in)
-                print(new_defect_list)
                 good_defect_list = [new_defect_list[i] for i in good_index]
-                print(good_defect_list)
                 good_defect_in = {defect: _defect_in[defect] for defect in good_defect_list}
                 # all valence this time
                 defect_path_mapping = {}
