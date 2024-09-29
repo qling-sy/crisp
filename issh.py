@@ -1,23 +1,19 @@
 # a SSHClient_auth_interactive class is defined to support two-factor authentication with SSH
 # inherit from paramiko.client.SSHClient
 
-import paramiko
-
-from binascii import hexlify
 import getpass
-import inspect
 import os
 import socket
-import warnings
+from binascii import hexlify
 from errno import ECONNREFUSED, EHOSTUNREACH
 
+import paramiko
 from paramiko.agent import Agent
 from paramiko.common import DEBUG
 from paramiko.config import SSH_PORT
 from paramiko.dsskey import DSSKey
 from paramiko.ecdsakey import ECDSAKey
 from paramiko.ed25519key import Ed25519Key
-from paramiko.hostkeys import HostKeys
 from paramiko.rsakey import RSAKey
 from paramiko.ssh_exception import (
     SSHException,
@@ -25,35 +21,35 @@ from paramiko.ssh_exception import (
     NoValidConnectionsError,
 )
 from paramiko.transport import Transport
-from paramiko.util import ClosingContextManager
+
 
 class SSHClient_auth_interactive(paramiko.client.SSHClient):
     def connect(
-        self,
-        hostname,
-        port=SSH_PORT,
-        username=None,
-        password=None,
-        pkey=None,
-        key_filename=None,
-        timeout=None,
-        allow_agent=True,
-        look_for_keys=True,
-        compress=False,
-        sock=None,
-        gss_auth=False,
-        gss_kex=False,
-        gss_deleg_creds=True,
-        gss_host=None,
-        banner_timeout=None,
-        auth_timeout=None,
-        channel_timeout=None,
-        gss_trust_dns=True,
-        passphrase=None,
-        disabled_algorithms=None,
-        transport_factory=None,
-        auth_strategy=None,
-        otp=None,
+            self,
+            hostname,
+            port=SSH_PORT,
+            username=None,
+            password=None,
+            pkey=None,
+            key_filename=None,
+            timeout=None,
+            allow_agent=True,
+            look_for_keys=True,
+            compress=False,
+            sock=None,
+            gss_auth=False,
+            gss_kex=False,
+            gss_deleg_creds=True,
+            gss_host=None,
+            banner_timeout=None,
+            auth_timeout=None,
+            channel_timeout=None,
+            gss_trust_dns=True,
+            passphrase=None,
+            disabled_algorithms=None,
+            transport_factory=None,
+            auth_strategy=None,
+            otp=None,
     ):
         """
         Connect to an SSH server and authenticate to it.  The server's host key
@@ -326,183 +322,184 @@ class SSHClient_auth_interactive(paramiko.client.SSHClient):
             gss_host,
             passphrase,
             otp,
-        ):
-            """
-            Try, in order:
-    
-                - The key(s) passed in, if one was passed in.
-                - Any key we can find through an SSH agent (if allowed).
-                - Any "id_rsa", "id_dsa" or "id_ecdsa" key discoverable in ~/.ssh/
-                  (if allowed).
-                - Plain username/password auth, if a password was given.
-    
-            (The password might be needed to unlock a private key [if 'passphrase'
-            isn't also given], or for two-factor authentication [for which it is
-            required].)
-            """
-            saved_exception = None
-            two_factor = otp is not None
-            allowed_types = set()
-            two_factor_types = {"keyboard-interactive", "password"}
-            if passphrase is None and password is not None:
-                passphrase = password
-    
-            # If GSS-API support and GSS-PI Key Exchange was performed, we attempt
-            # authentication with gssapi-keyex.
-            if gss_kex and self._transport.gss_kex_used:
-                try:
-                    self._transport.auth_gssapi_keyex(username)
+    ):
+        """
+        Try, in order:
+
+            - The key(s) passed in, if one was passed in.
+            - Any key we can find through an SSH agent (if allowed).
+            - Any "id_rsa", "id_dsa" or "id_ecdsa" key discoverable in ~/.ssh/
+              (if allowed).
+            - Plain username/password auth, if a password was given.
+
+        (The password might be needed to unlock a private key [if 'passphrase'
+        isn't also given], or for two-factor authentication [for which it is
+        required].)
+        """
+        saved_exception = None
+        two_factor = otp is not None
+        allowed_types = set()
+        two_factor_types = {"keyboard-interactive", "password"}
+        if passphrase is None and password is not None:
+            passphrase = password
+
+        # If GSS-API support and GSS-PI Key Exchange was performed, we attempt
+        # authentication with gssapi-keyex.
+        if gss_kex and self._transport.gss_kex_used:
+            try:
+                self._transport.auth_gssapi_keyex(username)
+                return
+            except Exception as e:
+                saved_exception = e
+
+        # Try GSS-API authentication (gssapi-with-mic) only if GSS-API Key
+        # Exchange is not performed, because if we use GSS-API for the key
+        # exchange, there is already a fully established GSS-API context, so
+        # why should we do that again?
+        if gss_auth:
+            try:
+                return self._transport.auth_gssapi_with_mic(
+                    username, gss_host, gss_deleg_creds
+                )
+            except Exception as e:
+                saved_exception = e
+
+        if pkey is not None:
+            try:
+                self._log(
+                    DEBUG,
+                    "Trying SSH key {}".format(
+                        hexlify(pkey.get_fingerprint())
+                    ),
+                )
+                allowed_types = set(
+                    self._transport.auth_publickey(username, pkey)
+                )
+                two_factor = allowed_types & two_factor_types
+                if not two_factor:
                     return
-                except Exception as e:
-                    saved_exception = e
-    
-            # Try GSS-API authentication (gssapi-with-mic) only if GSS-API Key
-            # Exchange is not performed, because if we use GSS-API for the key
-            # exchange, there is already a fully established GSS-API context, so
-            # why should we do that again?
-            if gss_auth:
+            except SSHException as e:
+                saved_exception = e
+
+        if not two_factor:
+            for key_filename in key_filenames:
+                # TODO 4.0: leverage PKey.from_path() if we don't end up just
+                # killing SSHClient entirely
+                for pkey_class in (RSAKey, DSSKey, ECDSAKey, Ed25519Key):
+                    try:
+                        key = self._key_from_filepath(
+                            key_filename, pkey_class, passphrase
+                        )
+                        allowed_types = set(
+                            self._transport.auth_publickey(username, key)
+                        )
+                        two_factor = allowed_types & two_factor_types
+                        if not two_factor:
+                            return
+                        break
+                    except SSHException as e:
+                        saved_exception = e
+
+        if not two_factor and allow_agent:
+            if self._agent is None:
+                self._agent = Agent()
+
+            for key in self._agent.get_keys():
                 try:
-                    return self._transport.auth_gssapi_with_mic(
-                        username, gss_host, gss_deleg_creds
-                    )
-                except Exception as e:
-                    saved_exception = e
-    
-            if pkey is not None:
-                try:
-                    self._log(
-                        DEBUG,
-                        "Trying SSH key {}".format(
-                            hexlify(pkey.get_fingerprint())
-                        ),
-                    )
+                    id_ = hexlify(key.get_fingerprint())
+                    self._log(DEBUG, "Trying SSH agent key {}".format(id_))
+                    # for 2-factor auth a successfully auth'd key password
+                    # will return an allowed 2fac auth method
                     allowed_types = set(
-                        self._transport.auth_publickey(username, pkey)
+                        self._transport.auth_publickey(username, key)
                     )
                     two_factor = allowed_types & two_factor_types
                     if not two_factor:
                         return
+                    break
                 except SSHException as e:
                     saved_exception = e
-    
-            if not two_factor:
-                for key_filename in key_filenames:
-                    # TODO 4.0: leverage PKey.from_path() if we don't end up just
-                    # killing SSHClient entirely
-                    for pkey_class in (RSAKey, DSSKey, ECDSAKey, Ed25519Key):
-                        try:
-                            key = self._key_from_filepath(
-                                key_filename, pkey_class, passphrase
-                            )
-                            allowed_types = set(
-                                self._transport.auth_publickey(username, key)
-                            )
-                            two_factor = allowed_types & two_factor_types
-                            if not two_factor:
-                                return
-                            break
-                        except SSHException as e:
-                            saved_exception = e
-    
-            if not two_factor and allow_agent:
-                if self._agent is None:
-                    self._agent = Agent()
-    
-                for key in self._agent.get_keys():
-                    try:
-                        id_ = hexlify(key.get_fingerprint())
-                        self._log(DEBUG, "Trying SSH agent key {}".format(id_))
-                        # for 2-factor auth a successfully auth'd key password
-                        # will return an allowed 2fac auth method
-                        allowed_types = set(
-                            self._transport.auth_publickey(username, key)
-                        )
-                        two_factor = allowed_types & two_factor_types
-                        if not two_factor:
-                            return
-                        break
-                    except SSHException as e:
-                        saved_exception = e
-    
-            if not two_factor:
+
+        if not two_factor:
+            keyfiles = []
+
+            for keytype, name in [
+                (RSAKey, "rsa"),
+                (DSSKey, "dsa"),
+                (ECDSAKey, "ecdsa"),
+                (Ed25519Key, "ed25519"),
+            ]:
+                # ~/ssh/ is for windows
+                for directory in [".ssh", "ssh"]:
+                    full_path = os.path.expanduser(
+                        "~/{}/id_{}".format(directory, name)
+                    )
+                    if os.path.isfile(full_path):
+                        # TODO: only do this append if below did not run
+                        keyfiles.append((keytype, full_path))
+                        if os.path.isfile(full_path + "-cert.pub"):
+                            keyfiles.append((keytype, full_path + "-cert.pub"))
+
+            if not look_for_keys:
                 keyfiles = []
-    
-                for keytype, name in [
-                    (RSAKey, "rsa"),
-                    (DSSKey, "dsa"),
-                    (ECDSAKey, "ecdsa"),
-                    (Ed25519Key, "ed25519"),
-                ]:
-                    # ~/ssh/ is for windows
-                    for directory in [".ssh", "ssh"]:
-                        full_path = os.path.expanduser(
-                            "~/{}/id_{}".format(directory, name)
-                        )
-                        if os.path.isfile(full_path):
-                            # TODO: only do this append if below did not run
-                            keyfiles.append((keytype, full_path))
-                            if os.path.isfile(full_path + "-cert.pub"):
-                                keyfiles.append((keytype, full_path + "-cert.pub"))
-    
-                if not look_for_keys:
-                    keyfiles = []
-    
-                for pkey_class, filename in keyfiles:
-                    try:
-                        key = self._key_from_filepath(
-                            filename, pkey_class, passphrase
-                        )
-                        # for 2-factor auth a successfully auth'd key will result
-                        # in ['password']
-                        allowed_types = set(
-                            self._transport.auth_publickey(username, key)
-                        )
-                        two_factor = allowed_types & two_factor_types
-                        if not two_factor:
-                            return
-                        break
-                    except (SSHException, IOError) as e:
-                        saved_exception = e
-    
-            if password is not None:
-                if two_factor:
-                    def handler(title, instructions, prompt_list):
-                        """
-                        duguex@duguex3060:~$ ssh qif@211.86.151.106
-                        The authenticity of host '211.86.151.106 (211.86.151.106)' can't be established.
-                        ED25519 key fingerprint is SHA256:Xlh6m/+F9yTXkQB0so9z/PAnz68dPqL5tL4JHMGzrz0.
-                        This key is not known by any other names
-                        Are you sure you want to continue connecting (yes/no/[fingerprint])? yes
-                        Warning: Permanently added '211.86.151.106' (ED25519) to the list of known hosts.
-                        (qif@211.86.151.106) Verification code:
-                        (qif@211.86.151.106) Password:
-                        """
-                        answers = {'password': password, 'verification_code': otp}
-                        response = []
-                        for prompt in prompt_list:
-                            prompt_str = prompt[0].lower().strip().replace(' ', '_').replace(':', '')
-                            if prompt_str in answers:
-                                response.append(answers[prompt_str])
-                        return response
-                    try:
-                        self._transport.auth_interactive(username, handler)
-                        return
-                    except SSHException as e:
-                        saved_exception = e
-                else:
-                    try:
-                        self._transport.auth_password(username, password)
-                        return
-                    except SSHException as e:
-                        saved_exception = e
-            elif two_factor:
+
+            for pkey_class, filename in keyfiles:
                 try:
-                    self._transport.auth_interactive_dumb(username)
+                    key = self._key_from_filepath(
+                        filename, pkey_class, passphrase
+                    )
+                    # for 2-factor auth a successfully auth'd key will result
+                    # in ['password']
+                    allowed_types = set(
+                        self._transport.auth_publickey(username, key)
+                    )
+                    two_factor = allowed_types & two_factor_types
+                    if not two_factor:
+                        return
+                    break
+                except (SSHException, IOError) as e:
+                    saved_exception = e
+
+        if password is not None:
+            if two_factor:
+                def handler(title, instructions, prompt_list):
+                    """
+                    duguex@duguex3060:~$ ssh qif@211.86.151.106
+                    The authenticity of host '211.86.151.106 (211.86.151.106)' can't be established.
+                    ED25519 key fingerprint is SHA256:Xlh6m/+F9yTXkQB0so9z/PAnz68dPqL5tL4JHMGzrz0.
+                    This key is not known by any other names
+                    Are you sure you want to continue connecting (yes/no/[fingerprint])? yes
+                    Warning: Permanently added '211.86.151.106' (ED25519) to the list of known hosts.
+                    (qif@211.86.151.106) Verification code:
+                    (qif@211.86.151.106) Password:
+                    """
+                    answers = {'password': password, 'verification_code': otp}
+                    response = []
+                    for prompt in prompt_list:
+                        prompt_str = prompt[0].lower().strip().replace(' ', '_').replace(':', '')
+                        if prompt_str in answers:
+                            response.append(answers[prompt_str])
+                    return response
+
+                try:
+                    self._transport.auth_interactive(username, handler)
                     return
                 except SSHException as e:
                     saved_exception = e
-    
-            # if we got an auth-failed exception earlier, re-raise it
-            if saved_exception is not None:
-                raise saved_exception
-            raise SSHException("No authentication methods available")
+            else:
+                try:
+                    self._transport.auth_password(username, password)
+                    return
+                except SSHException as e:
+                    saved_exception = e
+        elif two_factor:
+            try:
+                self._transport.auth_interactive_dumb(username)
+                return
+            except SSHException as e:
+                saved_exception = e
+
+        # if we got an auth-failed exception earlier, re-raise it
+        if saved_exception is not None:
+            raise saved_exception
+        raise SSHException("No authentication methods available")

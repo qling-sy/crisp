@@ -12,7 +12,6 @@ from pymatgen.io.vasp import Vasprun
 
 pd.set_option("display.max_rows", None)
 pd.options.display.float_format = "{:.2f}".format
-anykey = "Press any key but 'a' to continue. "
 
 
 def vaspInputCheck(tarPath):
@@ -52,7 +51,7 @@ def removeJob(jsonPath):
     jobName = os.path.basename(jsonPath)
     print(f"Remove job {color.red}{jobName}{color.reset} in {color.red}{jobInfo['submitDir']}{color.reset}?")
     # This will kill the job, remove both remote and local files, and remove the json file
-    if input(anykey) == "a":
+    if input("Press any key to continue. ") == "a":
         return
     killJob(jsonPath)
     os.system(f"rm -r {jobInfo['submitDir']}")
@@ -78,7 +77,7 @@ def moveJob(jsonPath, tarPath):
     print(
         f"Move job {color.red}{jobName}{color.reset} from {color.red}{jobInfo['submitDir']}{color.reset} to {color.red}{fullTarPath}{color.reset}?"
     )
-    if input(anykey) == "a":
+    if input("Press any key to continue. ") == "a":
         return
     os.system(f"mv {jobInfo['submitDir']} {fullTarPath}")
     jobInfo["submitDir"] = fullTarPath
@@ -131,7 +130,7 @@ def getOutofDateJob():
 
     if outOfDate:
         print("One job in each directory. Leave the latest one and remove others?")
-        if input(anykey) == "a":
+        if input("Press any key to continue. ") == "a":
             return outOfDate
         else:
             for jsonPath in tqdm(outOfDate):
@@ -168,12 +167,10 @@ def checkJobByJson(jsonPath):
     jobInfo = json.load(open(jsonPath))
     if "converge" in jobInfo:
         return jobInfo["converge"]
-    else:
-        isConverged = checkJobByPath(jobInfo["submitDir"])
-
+    isConverged = checkJobByPath(jobInfo["submitDir"])
     jobInfo.update({"converge": isConverged})
     json.dump(jobInfo, open(jsonPath, "w"), indent=4)
-    dumpStatus(jobInfo["submitDir"], jobInfo["converge"])
+    dumpStatus(jobInfo["submitDir"], {"converge": jobInfo["converge"]})
     return isConverged
 
 
@@ -216,13 +213,24 @@ def check():
 
 def showBundle():
     statusDict = {}
-    for path in os.listdir():
+    for path in tqdm(os.listdir()):
+        tqdm.write(f"Checking {path}")
         if os.path.isdir(path) and vaspInputCheck(path):
             if os.path.exists(f"{path}/status.json"):
-                isConverged = json.load(open(f"{path}/status.json"))["status"]
+                _statusDict = json.load(open(f"{path}/status.json"))
+                if "converge" in _statusDict:
+                    isConverged = _statusDict["converge"]
+                elif _statusDict["status"] == "CALLBACK":
+                    isConverged = checkJobByPath(path)
+                    dumpStatus(path, {"converge": isConverged})
+                else:
+                    isConverged = "to be determined"
             else:
                 isConverged = checkJobByPath(path)
-                # dont save status.json here
+                # job not submitted also trigger miss
+                if isConverged != "miss 未找到vasprun.xml":
+                    dumpStatus(path, {"status": "CALLBACK", "converge": isConverged})
+
             if isConverged not in statusDict:
                 statusDict[isConverged] = []
             statusDict[isConverged].append(path)
@@ -231,11 +239,11 @@ def showBundle():
     for key in statusDict:
         for value in statusDict[key]:
             displayDict[value] = key
-    df = pd.DataFrame(displayDict.items(), columns=["submitDir", "status"])
+    df = pd.DataFrame(displayDict.items(), columns=["submitDir", "converge"])
     print(df)
     total = df.shape[0]
     # count for status = "totally"
-    totally = df[df["status"] == "totally"].shape[0]
+    totally = df[df["converge"] == "totally"].shape[0]
     print(f"completed: {totally/total*100} %")
 
     return statusDict
@@ -259,19 +267,18 @@ def show():
     if jobInfoList:
         print(10 * "=" + " Job Status " + 10 * "=")
         df = pd.DataFrame(jobInfoList).sort_values(by="status", ascending=False)
-        df = df[
-            [
-                "uuid",
-                "submitDir",
-                "submitTime",
-                "updateTime",
-                "jobID",
-                "runServerName",
-                "partition",
-                "status",
-                "converge",
-            ]
+        columns = [
+            "uuid",
+            "submitDir",
+            "submitTime",
+            "updateTime",
+            "jobID",
+            "runServerName",
+            "partition",
+            "status",
+            "converge",
         ]
+        df = df[[c for c in columns if c in df.columns]]
         print(df)
     return jobInfoList
 
@@ -287,11 +294,11 @@ def killJob(jsonPath):
         return
 
     print(f"Kill job {color.red}{jobName}{color.reset} in {color.red}{jobInfo['submitDir']}{color.reset}?")
-    if input(anykey) == "a":
+    if input("Press any key to continue. ") == "a":
         return
     jobInfo["status"] = "KILL"
     json.dump(jobInfo, open(jsonPath, "w"), indent=4)
-    dumpStatus(jobInfo["submitDir"], jobInfo["status"])
+    dumpStatus(jobInfo["submitDir"], {"status": jobInfo["status"]})
     print("Done.")
 
 
@@ -323,7 +330,7 @@ def callbackJob(jsonPath):
     print(
         f"Call back job {color.red}{jobName}{color.reset} in {color.red}{jobInfo['submitDir']}{color.reset} from {color.red}{jobInfo['runServerName']}:{jobInfo['runDir']}{color.reset}?"
     )
-    if input(anykey) == "a":
+    if input("Press any key to continue. ") == "a":
         return
 
     jobInfo["status"] = "DONE"
@@ -331,7 +338,7 @@ def callbackJob(jsonPath):
         jobInfo["tags"].append("large")
     jobInfo.pop("converge", None)
     json.dump(jobInfo, open(jsonPath, "w"), indent=4)
-    dumpStatus(jobInfo["submitDir"], jobInfo["status"])
+    dumpStatus(jobInfo["submitDir"], {"status": jobInfo["status"]})
     os.system(f"mv {os.path.join(donePath,jobName)} {os.path.join(hotPath,jobName)}")
     print("The callback rquest is already sent. It can take minutes for transferring files.")
 
@@ -359,7 +366,7 @@ def rerunJob(jsonPath):
         return
 
     print(f"Rerun job {color.red}{jobName}{color.reset} in {color.red}{jobInfo['submitDir']}{color.reset}?")
-    if input(anykey) == "a":
+    if input("Press any key to continue. ") == "a":
         return
 
     jobInfo["status"] = "SUBMIT"
@@ -373,7 +380,7 @@ def rerunJob(jsonPath):
         os.system(f"cp '{jobInfo['submitDir']}/CONTCAR' '{jobInfo['submitDir']}/POSCAR'")
 
     json.dump(jobInfo, open(jsonPath, "w"), indent=4)
-    dumpStatus(jobInfo["submitDir"], jobInfo["status"])
+    dumpStatus(jobInfo["submitDir"], {"status": jobInfo["status"], "converge": "to be determined"})
     os.system(f"mv {os.path.join(donePath,jobName)} {os.path.join(hotPath,jobName)}")
     print("Done.")
 
@@ -388,9 +395,9 @@ def rerun(tagDict, submitDir):
     elif os.path.exists(f"{rcTmpPath}/jsonPathClassified.json"):
         print("Updating job status ...")
         jsonPathClassified = json.load(open(f"{rcTmpPath}/jsonPathClassified.json"))
-        jsonPathList += (
-            jsonPathClassified["failed 未知错误"] + jsonPathClassified["partly 离子步未收敛"] + jsonPathClassified["miss 未找到vasprun.xml"]
-        )
+        for reason in ["failed 未知错误", "partly 离子步未收敛", "miss 未找到vasprun.xml"]:
+            if reason in jsonPathClassified:
+                jsonPathList += jsonPathClassified[reason]
     else:
         jsonPathList += findJob(jsonInDonePath, submitDir)
 
@@ -411,10 +418,16 @@ def submit(tagDict, submitDir):
     if tagDict["partition"] != "":
         jobInfo["partition"] = tagDict["partition"]
 
+    if not vaspInputCheck(submitDir):
+        print(f"{submitDir} fails to pass vaspInputCheck.")
+        if os.path.exists(f"{submitDir}/POSCAR"):
+            os.system(f"cd {submitDir}; vise vs -t defect -k 0.1")
+            print("POSAR is found. Try to deploy with vise.")
+
     id = uuid.uuid4()
     print(f"Job {color.red}{id}{color.reset} in {color.red}{submitDir}{color.reset} is submitted.")
     json.dump(jobInfo, open(f"{hotPath}/{id}.json", "w"), indent=4)
-    dumpStatus(jobInfo["submitDir"], jobInfo["status"])
+    dumpStatus(jobInfo["submitDir"], {"status": jobInfo["status"]})
 
 
 def chain(tagDict, submitDir):
@@ -429,67 +442,66 @@ def chain(tagDict, submitDir):
         complex_defect_in = yaml.safe_load(open("complex_defect_in.yaml", "r"))
         defect_in.update(complex_defect_in)
 
-    progress = []
+    input("Here is an endless loop. Press any key to continue. ")
+    while True:
+        showBundle()
+        progress = []
+        for name, valence in defect_in.items():
+            # recommended_valence is the middle value of the valence range
+            valence.sort()
+            length = len(valence)
+            chain1 = valence[: length // 2 + 1][::-1]
+            chain2 = valence[length // 2 :]
 
-    for name, valence in defect_in.items():
-        # recommended_valence is the middle value of the valence range
-        valence.sort()
-        length = len(valence)
-        chain1 = valence[: length // 2 + 1]
-        chain2 = valence[length // 2 :][::-1]
+            for c in [chain1, chain2]:
+                subProgress = []
+                # update
+                for v in c:
+                    _submitDir = f"{submitDir}/{name}_{v}"
+                    status = "ready"
+                    isConverged = None
+                    try:
+                        _statusDict = json.load(open(f"{_submitDir}/status.json"))
+                        status = _statusDict["status"]
+                        isConverged = _statusDict.get("converge", None)
+                    except:
+                        pass
+                    subProgress.append(
+                        {
+                            "name": name,
+                            "valence": v,
+                            "status": status,
+                            "converge": isConverged,
+                            "submitDir": _submitDir,
+                        }
+                    )
 
-        for c in [chain1, chain2]:
-            subProgress = []
-            # update
-            for v in c:
-                submitDir = f"{name}_{v}"
-                status = "ready"
-                try:
-                    status = json.load(open(f"{submitDir}/status.json"))["status"]
-                except:
-                    pass
-                subProgress.append(
-                    {
-                        "name": name,
-                        "valence": v,
-                        "status": status,
-                        "submitDir": submitDir,
-                    }
-                )
+                # submit
+                for i, p in enumerate(subProgress[:-1]):
+                    status = p["status"]
+                    isConverged = p["converge"]
+                    _submitDir = p["submitDir"]
+                    nextStatus = subProgress[i + 1]["status"]
+                    nextSubmitDir = subProgress[i + 1]["submitDir"]
 
-            # submit
-            for i, p in enumerate(subProgress[:-1]):
-                status = p["status"]
-                submitDir = p["submitDir"]
-                nextStatus = subProgress[i + 1]["status"]
-                nextSubmitDir = subProgress[i + 1]["submitDir"]
+                    if i == 0:
+                        if status == "ready":
+                            submit(tagDict, _submitDir)
+                    if isConverged == "totally" and nextStatus == "ready":
+                        os.system(f"cp {_submitDir}/CONTCAR {nextSubmitDir}/POSCAR")
+                        submit(tagDict, nextSubmitDir)
 
-                if i == 0:
-                    if status == "ready":
-                        submit(tagDict, submitDir)
-                if status == "totally" and nextStatus == "ready":
-                    os.system(f"cp {submitDir}/CONTCAR {nextSubmitDir}/POSCAR")
-                    submit(tagDict, nextSubmitDir)
+                progress += subProgress
 
-            subProgress = []
-            # update again
-            for v in c:
-                submitDir = f"{name}_{v}"
-                status = "ready"
-                try:
-                    status = json.load(open(f"{submitDir}/status.json"))["status"]
-                except:
-                    pass
-                subProgress.append(
-                    {
-                        "name": name,
-                        "valence": v,
-                        "status": status,
-                        "submitDir": submitDir,
-                    }
-                )
+        df = pd.DataFrame(progress)
+        print(df)
 
-            progress += subProgress
+        total = df.shape[0]
+        # count for status = "totally"
+        callback = df[df["status"] == "CALLBACK"].shape[0]
+        print(f"completed: {callback/total*100} %")
 
-    df = pd.DataFrame(progress)
-    print(df)
+        if callback == total:
+            break
+        else:
+            time.sleep(300)
