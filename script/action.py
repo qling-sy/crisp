@@ -129,6 +129,8 @@ def getOutofDateJob():
             continue
 
     if outOfDate:
+        for jsonPath in outOfDate:
+            print(f"{color.red}{jsonPath}{color.reset}")
         print("One job in each directory. Leave the latest one and remove others?")
         if input("Press any key to continue. ") == "a":
             return outOfDate
@@ -483,19 +485,23 @@ def chain(tagDict, submitDir):
                     )
 
                 # submit
-                for i, p in enumerate(subProgress[:-1]):
-                    status = p["status"]
-                    isConverged = p["converge"]
-                    _submitDir = p["submitDir"]
-                    nextStatus = subProgress[i + 1]["status"]
-                    nextSubmitDir = subProgress[i + 1]["submitDir"]
+                if len(subProgress) == 1:
+                    if subProgress[0]["status"] == "ready":
+                        submit(tagDict, subProgress[0]["submitDir"])
+                else:
+                    for i, p in enumerate(subProgress[:-1]):
+                        status = p["status"]
+                        isConverged = p["converge"]
+                        _submitDir = p["submitDir"]
+                        nextStatus = subProgress[i + 1]["status"]
+                        nextSubmitDir = subProgress[i + 1]["submitDir"]
 
-                    if i == 0:
-                        if status == "ready":
-                            submit(tagDict, _submitDir)
-                    if isConverged == "totally" and nextStatus == "ready":
-                        os.system(f"cp {_submitDir}/CONTCAR {nextSubmitDir}/POSCAR")
-                        submit(tagDict, nextSubmitDir)
+                        if i == 0:
+                            if status == "ready":
+                                submit(tagDict, _submitDir)
+                        if isConverged == "totally" and nextStatus == "ready":
+                            os.system(f"cp {_submitDir}/CONTCAR {nextSubmitDir}/POSCAR")
+                            submit(tagDict, nextSubmitDir)
 
                 progress += subProgress
 
