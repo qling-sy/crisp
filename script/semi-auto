@@ -31,60 +31,6 @@ def mkdir():
     for directory in directories:
         os.makedirs(directory, exist_ok=True)
 
-
-def report():
-    print(100 * "=" + "\n" + " " * 40 + "Report" + "\n" + 100 * "=")
-
-    if os.path.isdir("report"):
-        if input("Overwrite report? (y/n): ") == "y":
-            os.system("rm -r report")
-        else:
-            return
-    else:
-        os.system("mkdir report")
-
-    files = [
-        "unitcell/unitcell.yaml",
-        "unitcell/band/band.pdf",
-        "unitcell/dos/dos.pdf",
-        "unitcell/dos/volumetric_data_local_extrema.json",
-        "unitcell/dielectric/absorption_coeff.pdf",
-        "cpd/chem_pot_diag.json",
-        "cpd/composition_energies.yaml",
-        "cpd/cpd.pdf",
-        "cpd/relative_energies.yaml",
-        "cpd/standard_energies.yaml",
-        "cpd/target_vertices.yaml",
-        "defect/calc_summary.json",
-        "defect/defect_energy_summary.json",
-        "defect/energy_*.pdf",
-        "defect/supercell_info.json",
-        "defect/transition_levels.json",
-        "defect/perfect/band_edge_orbital_infos.json",
-        "defect/perfect/calc_results.json",
-        "defect/perfect/eigenvalues.pdf",
-        "defect/perfect/perfect_band_edge_state.json",
-    ]
-
-    with open("report/report", "w") as report_file:
-        for file in files:
-            print(f"Redirecting {file} to report ...")
-            report_file.write(f"\n{file}:\n")
-            if file.endswith(".yaml"):
-                yaml_file = yaml.safe_load(open(file, "r"))
-                report_file.write(json.dumps(yaml_file, indent=4))
-            elif file.endswith(".json"):
-                json_file = json.load(open(file, "r"))
-                report_file.write(json.dumps(json_file, indent=4))
-            elif file.endswith(".pdf"):
-                os.system(f"pdftoppm -png {file} {os.path.splitext(file)[0]}")
-                png_file = f"{os.path.splitext(file)[0]}-1.png"
-                shutil.move(png_file, "report/")
-
-    print(f"The report is generated in {color.red}report{color.reset}.")
-    print("See you again in another time and place.")
-
-
 class DefectCalculation:
     def __init__(self):
         self.init_flag = None
@@ -509,6 +455,61 @@ class DefectCalculation:
             # If you want to add some completed defects  # pydefect_vasp_util de -d dir -p perfect/POSCAR -n defect_name
         os.chdir(self.pwd)
 
+    def report(self):
+        print(100 * "=" + "\n" + " " * 40 + "Report" + "\n" + 100 * "=")
+
+        os.chdir(self.pwd)
+
+        if os.path.isdir("report"):
+            if input("Overwrite report? (y/n): ") == "y":
+                os.system("rm -r report")
+            else:
+                return
+        else:
+            os.system("mkdir report")
+
+        files = [
+            "unitcell/unitcell.yaml",
+            "unitcell/band/band.pdf",
+            "unitcell/dos/dos.pdf",
+            "unitcell/dos/volumetric_data_local_extrema.json",
+            "unitcell/dielectric/absorption_coeff.pdf",
+            "cpd/chem_pot_diag.json",
+            "cpd/composition_energies.yaml",
+            "cpd/cpd.pdf",
+            "cpd/relative_energies.yaml",
+            "cpd/standard_energies.yaml",
+            "cpd/target_vertices.yaml",
+            "defect/calc_summary.json",
+            "defect/defect_energy_summary.json",
+            "defect/energy_*.pdf",
+            "defect/supercell_info.json",
+            "defect/transition_levels.json",
+            "defect/perfect/band_edge_orbital_infos.json",
+            "defect/perfect/calc_results.json",
+            "defect/perfect/eigenvalues.pdf",
+            "defect/perfect/perfect_band_edge_state.json",
+        ]
+
+        with open("report/report", "w") as report_file:
+            for file in files:
+                print(f"Redirecting {file} to report ...")
+                report_file.write(f"\n{file}:\n")
+                if file.endswith(".yaml"):
+                    yaml_file = yaml.safe_load(open(file, "r"))
+                    report_file.write(json.dumps(yaml_file, indent=4))
+                elif file.endswith(".json"):
+                    json_file = json.load(open(file, "r"))
+                    report_file.write(json.dumps(json_file, indent=4))
+                elif file.endswith(".pdf"):
+                    os.system(f"pdftoppm -png {file} {os.path.splitext(file)[0]}")
+                    png_file = f"{os.path.splitext(file)[0]}-1.png"
+                    shutil.move(png_file, "report/")
+
+        print(f"The report is generated in {color.red}report{color.reset}.")
+        print("See you again in another time and place.")
+
+
 
 def main():
     mkdir()
@@ -516,7 +517,7 @@ def main():
     defect_calculation.cpd()
     defect_calculation.unitcell()
     defect_calculation.defect()
-    report()
+    defect_calculation.report()
 
 
 if __name__ == "__main__":
