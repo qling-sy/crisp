@@ -9,6 +9,6 @@
     "vasp_std": "/opt/ohpc/pub/libs/singularity/3.4.1/bin/singularity run ~/container/vasp_6.4.3_oneapi_7940x.sif mpirun -genv OMP_NUM_THREADS=1 vasp_std",
 	"zfs": "~/anaconda3/bin/mpirun -np 36 ~/anaconda3/bin/python -O ~/container/zfs/run.py -p CONTCAR -w WAVECAR -k 1 -s 1 -g && rm WAVECAR CHG*;",
     "master": "micro",
-    "speed": 3,
+    "speed": 2.5,
     "bias": 0
 }

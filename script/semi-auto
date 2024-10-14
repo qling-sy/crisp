@@ -122,7 +122,7 @@ class DefectCalculation:
                 "order": order,
                 "distance_cutoff": distance_cutoff,
             }
-            json.dump(basic_info, open("basic_info.json", "w"))
+            json.dump(basic_info, open("basic_info.json", "w"), indent=4)
 
         for key, value in basic_info.items():
             if value is not None:
@@ -137,6 +137,7 @@ class DefectCalculation:
         self.distance_cutoff = basic_info["distance_cutoff"]
 
         self.intrinsic_element = list(Composition(self.formula).as_dict().keys())
+        print(f"Intrinsic element(s): {color.red}{self.intrinsic_element}{color.reset}")
         self.pwd = os.getcwd()
         os.system("tree -d")
 
@@ -160,7 +161,7 @@ class DefectCalculation:
             return
 
         if not os.listdir():
-            os.system(f"pydefect_vasp mp -e {self.intrinsic_element + self.dopant_element} --e_above_hull 0.0005")
+            os.system(f"pydefect_vasp mp -e {' '.join(self.intrinsic_element + self.dopant_element)} --e_above_hull 0.0005")
 
         if os.path.isfile("cpd_info.json"):
             cpd_info = json.load(open("cpd_info.json"))
@@ -172,17 +173,19 @@ class DefectCalculation:
                     composition = Composition(formula)
                     element = list(composition.as_dict().keys())
                     # only keep the cpd with intrinsic elements
-                    if any([i in element for i in self.intrinsic_element]):
+                    if len(element) == 1 or any([i in element for i in self.intrinsic_element]):
                         cpd_info[path] = formula
                     else:
-                        os.system(f"rm -r {path}")
+                        os.system(f'rm -r "{path}"')
 
-            json.dump(cpd_info, open("cpd_info.json", "w"))
+            json.dump(cpd_info, open("cpd_info.json", "w"), indent=4)
         self.cpd_info = cpd_info
+
+        input("Press any key to continue. ")
 
         for path in cpd_info.keys():
             if not vaspInputCheck(path):
-                os.system(f"cd {path}; vise vs -x pbesol")
+                os.system(f'cd "{path}"; vise vs -x pbesol')
 
         if not os.path.isfile("submit.flag") and input("Submit cpd calculations now ? (y/n): ") != "y":
             print(f"Edit the calculations in {color.red}cpd/*/{color.reset} manually.")
@@ -191,22 +194,41 @@ class DefectCalculation:
             # submit cpd calculations
             for path in cpd_info.keys():
                 if not os.path.isfile(f"{path}/status.json"):
-                    os.system(f"cd {path}; future vasp_std {self.partition}")
+                    os.system(f'cd "{path}"; future vasp_std {self.partition}')
 
         # post-processing if all calculations are finished
         if list(showBundle().keys()) == ["totally"]:
             if not os.path.isfile("composition_energies.yaml"):
-                os.system(f"pydefect_vasp mce -d {cpd_info.keys()}")
+                dir_string = " ".join(cpd_info.keys())
+                dir_string = dir_string.replace("(", "\(").replace(")", "\)")
+                os.system(f"pydefect_vasp mce -d {dir_string}")
             if not os.path.isfile("relative_energies.yaml"):
                 os.system("pydefect sre")
             if not os.path.isfile("target_vertices.yaml"):
-                for formula in yaml.safe_load(open("relative_energies.yaml")).keys():
+                relative_energies = yaml.safe_load(open("relative_energies.yaml", "r"))
+                target_composition = Composition(self.formula)
+                target_formula = None
+                for formula in relative_energies:
                     composition = Composition(formula)
-                    if composition == Composition(self.formula):
-                        os.system(f"pydefect cv -t {formula}")
+                    if composition == target_composition:
+                        target_formula = formula
                         break
-                else:
+
+                if target_formula is None:
                     print(f"Cannot find {self.formula} in cpd calculations.")
+                else:
+                    origin_energy = relative_energies[target_formula]
+                    current_energy = origin_energy
+                    os.system(f'pydefect cv -t "{formula}"')
+                    while not os.path.isfile("chem_pot_diag.json"):
+                        current_energy -= 0.01
+                        relative_energies[target_formula] = current_energy
+                        with open("relative_energies.yaml", "w") as f:
+                            yaml.dump(relative_energies, f, default_flow_style=None)
+                        os.system(f'pydefect cv -t "{formula}"')
+                    if current_energy != origin_energy:
+                        print(f"Energy of {self.formula} is adjusted from {origin_energy} to {current_energy}.")
+
             if not os.path.isfile("cpd.pdf"):
                 os.system("pydefect pc")
             self.cpd_flag = True
@@ -242,7 +264,7 @@ class DefectCalculation:
             for path in ["band", "dos", "dielectric"]:
                 if not os.path.isfile(f"{path}/POSCAR"):
                     shutil.copy("structure_opt/POSCAR", path)
-                    shutil.copy("structure_opt/prior_info.yaml", path)
+                    # shutil.copy("structure_opt/prior_info.yaml", path)
                 if not vaspInputCheck(path):
                     if path == "band":
                         os.system(f"cd {path}; vise vs -x pbesol -t band")
@@ -261,7 +283,7 @@ class DefectCalculation:
                 os.system("cd dielectric; vise pdf")
                 os.system("cd dos; pydefect_vasp le -v AECCAR0 AECCAR1 AECCAR2 -i all_electron_charge")
                 os.system(
-                    f"pydefect_vasp u -vb band/vasprun.xml -ob band/OUTCAR -odc dielectric/OUTCAR -odi dielectric/OUTCAR -n {self.formula}"
+                    f"pydefect_vasp u -vb band/vasprun.xml -ob band/OUTCAR -odc dielectric/OUTCAR -odi dielectric/OUTCAR -n '{self.formula}'"
                 )
             self.unitcell_flag = True
 
@@ -293,7 +315,6 @@ class DefectCalculation:
 
         # single defects
         defect_in = yaml.safe_load(open("defect_in.yaml"))
-        print("Single point defects:")
         for defect, valence in defect_in.items():
             print(f"{defect}: {valence}")
         if (not os.path.isfile("single.flag")) and input("Consider point defects above? (y/n): ") != "y":
@@ -305,9 +326,9 @@ class DefectCalculation:
 
         for path in os.listdir():
             if os.path.isdir(path) and not vaspInputCheck(path):
-                os.system(f"cd {path}; vise vs -t defect -k 0.1")
+                os.system(f"cd {path}; vise vs -x pbesol -t defect -k 0.1")
 
-        # complex_defect defects
+        # construct structure of complex defects
         if self.complex_defect and not os.path.isfile(f"complexOrder{self.order}"):
             # current defect includes all the defects in defect_in.yaml
             # find proper defects with order, i.e. the count of "+" in defect name
@@ -336,6 +357,11 @@ class DefectCalculation:
 
                 os.chdir(current_defect_path)
                 os.system("pydefect s -p POSCAR-fine --matrix 1 1 1")
+                # pydefect generate supercell will shift atoms, we need to shift back
+                poscar_fine = Structure.from_file("POSCAR-fine")
+                sposcar = Structure.from_file("SPOSCAR")
+                shift = poscar_fine[0].frac_coords - sposcar[0].frac_coords
+
                 if self.dopant_element:
                     os.system(f"pydefect ds -d {' '.join(self.dopant_element)}")
                 else:
@@ -390,10 +416,11 @@ class DefectCalculation:
                 distance = np.linalg.norm(diff.dot(np.array(lattice_matrix)), axis=1)
 
                 # apply distance cutoff
-                good_index = np.where((distance > 0) & (distance < self.distance_cutoff))[0]
+                good_index = np.where((distance > 0.01) & (distance < self.distance_cutoff))[0]
                 distance = distance[good_index]
                 good_defect_list = [new_defect_list[i] for i in good_index]
                 good_defect_in = {defect: _defect_in[defect] for defect in good_defect_list}
+
                 # all valence this time
                 defect_path_mapping = {}
                 for defect in good_defect_in:
@@ -401,19 +428,22 @@ class DefectCalculation:
                         defect_path_mapping[f"{currentDefect}+{defect}_{valence}"] = f"{current_defect_path}/{defect}_{valence}"
 
                 for defect, path in defect_path_mapping.items():
-                    os.system(f"vise vs -t defect -k 0.1 -d {path}")
+                    # shift all atoms back
+                    shifted_poscar = Structure.from_file(f"{path}/POSCAR")
+                    shifted_poscar.translate_sites(range(len(shifted_poscar)), shift)
+                    shifted_poscar.to(fmt="poscar", filename=f"{path}/POSCAR")
+
+                    os.system(f"vise vs -x pbesol -t defect -k 0.1 -d {path}")
+                    # regenerate defect entry
                     os.system(f"rm {path}/defect_entry.json")
                     os.system(f"pydefect_vasp_util de -d {path} -p perfect/POSCAR -n {defect.rsplit('_', 1)[0]}")
 
                 good_defect_in = {f"{currentDefect}+{defect}": good_defect_in[defect] for defect in good_defect_in}
 
-                if os.path.isfile("complex_defect_in.yaml"):
-                    complex_defect_in = yaml.safe_load(open("complex_defect_in.yaml"))
-                else:
-                    complex_defect_in = {}
-                complex_defect_in.update(good_defect_in)
-                with open("complex_defect_in.yaml", "w") as f:
-                    yaml.dump(complex_defect_in, f, default_flow_style=None)
+                defect_in = yaml.safe_load(open("defect_in.yaml"))
+                defect_in.update(good_defect_in)
+                with open("defect_in.yaml", "w") as f:
+                    yaml.dump(defect_in, f, default_flow_style=None)
 
                 for defect, path in defect_path_mapping.items():
                     os.system(f"mv {path} {defect}")
@@ -432,30 +462,34 @@ class DefectCalculation:
                     )
 
                 os.system(f"touch {currentDefect}.flag")
-                json.dump(complex_info, open("complex_info.json", "w"))
-                json.dump(exchange_list, open("exchange_list.json", "w"))
+                json.dump(complex_info, open("complex_info.json", "w"), indent=4)
+                json.dump(exchange_list, open("exchange_list.json", "w"), indent=4)
 
             df = pd.DataFrame(complex_info)
             print(df)
             open(f"complexOrder{self.order}", "w").close()
 
-        if (not os.path.isfile("submit.flag")) and input("Submit single defect calculations now ? (y/n): ") != "y":
-            print(f"Edit the calculations in {color.red}defect/*/{color.reset} manually.")
-        else:
+        if os.path.isfile("submit.flag"):
+            pass
+        elif input("Submit single defect calculations now ? (y/n): ") == "y":
             open("submit.flag", "w").close()
+            os.system("cd perfect; future vasp_gam")
             os.system(f"future chain vasp_gam {self.partition}")
+        else:
+            print(f"Edit the calculations in {color.red}defect/*/{color.reset} manually.")
+
 
         if list(showBundle().keys()) == ["totally"]:
             if not os.path.isfile("analysis.flag"):
-                os.system(f"pydefect_vasp cr -d *_* perfect")
-                os.system(f"pydefect efnv -d *_* -pcr perfect/calc_results.json -u ../unitcell/unitcell.yaml")
-                os.system(f"pydefect dsi -d *_*")
-                os.system(f"pydefect_util dvf -d *_*")
+                os.system("pydefect_vasp cr -d *_* perfect")
+                os.system("pydefect efnv -d *_* -pcr perfect/calc_results.json -u ../unitcell/unitcell.yaml")
+                os.system("pydefect dsi -d *_*")
+                os.system("pydefect_util dvf -d *_*")
                 os.system("pydefect_vasp pbes -d perfect")
-                os.system(f"pydefect_vasp beoi -d *_* -pbes perfect/perfect_band_edge_state.json")
-                os.system(f"pydefect bes -d *_* -pbes perfect/perfect_band_edge_state.json")
+                os.system("pydefect_vasp beoi -d *_* -pbes perfect/perfect_band_edge_state.json")
+                os.system("pydefect bes -d *_* -pbes perfect/perfect_band_edge_state.json")
                 os.system(
-                    f"pydefect dei -d *_* -pcr perfect/calc_results.json -u ../unitcell/unitcell.yaml -s ../cpd/standard_energies.yaml"
+                    "pydefect dei -d *_* -pcr perfect/calc_results.json -u ../unitcell/unitcell.yaml -s ../cpd/standard_energies.yaml"
                 )
                 open("analysis.flag", "w").close()
 
@@ -464,7 +498,7 @@ class DefectCalculation:
                     f"pydefect des -d *_* -u ../unitcell/unitcell.yaml -pbes perfect/perfect_band_edge_state.json -t ../cpd/target_vertices.yaml"
                 )
             if not os.path.isfile("calc_summary.json"):
-                os.system(f"pydefect cs -d *_* -pcr perfect/calc_results.json")
+                os.system("pydefect cs -d *_* -pcr perfect/calc_results.json")
 
             target_vertices = list(yaml.safe_load(open("../cpd/target_vertices.yaml", "r")).keys())[1:]
             for vertex in target_vertices:

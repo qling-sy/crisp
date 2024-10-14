@@ -446,9 +446,6 @@ def chain(tagDict, submitDir):
 
     assert os.path.exists("defect_in.yaml"), "defect_in.yaml does not exist."
     defect_in = yaml.safe_load(open("defect_in.yaml", "r"))
-    if os.path.exists("complex_defect_in.yaml"):
-        complex_defect_in = yaml.safe_load(open("complex_defect_in.yaml", "r"))
-        defect_in.update(complex_defect_in)
 
     input("Here is an endless loop. Press any key to continue. ")
     while True:
