@@ -427,28 +427,39 @@ class DefectCalculation:
 
         if list(showBundle().keys()) == ["totally"]:
             if not os.path.isfile("analysis.flag"):
+                print("cr")
                 os.system("pydefect_vasp cr -d *_* perfect")
+                print("efnv")
                 os.system("pydefect efnv -d *_* -pcr perfect/calc_results.json -u ../unitcell/unitcell.yaml")
+                print("dsi")
                 os.system("pydefect dsi -d *_*")
+                print("dvf")
                 os.system("pydefect_util dvf -d *_*")
+                print("pbes")
                 os.system("pydefect_vasp pbes -d perfect")
+                print("beoi")
                 os.system("pydefect_vasp beoi -d *_* -pbes perfect/perfect_band_edge_state.json")
+                print("bes")
                 os.system("pydefect bes -d *_* -pbes perfect/perfect_band_edge_state.json")
+                print("dei")
                 os.system(
                     "pydefect dei -d *_* -pcr perfect/calc_results.json -u ../unitcell/unitcell.yaml -s ../cpd/standard_energies.yaml"
                 )
                 open("analysis.flag", "w").close()
 
             if not os.path.isfile("defect_energy_summary.json"):
+                print("des")
                 os.system(
                     f"pydefect des -d *_* -u ../unitcell/unitcell.yaml -pbes perfect/perfect_band_edge_state.json -t ../cpd/target_vertices.yaml"
                 )
             if not os.path.isfile("calc_summary.json"):
+                print("cs")
                 os.system("pydefect cs -d *_* -pcr perfect/calc_results.json")
 
             target_vertices = list(yaml.safe_load(open("../cpd/target_vertices.yaml", "r")).keys())[1:]
             for vertex in target_vertices:
                 if not os.path.isfile(f"energy_{vertex}.pdf"):
+                    print(f"pe -l {vertex}")
                     os.system(f"pydefect pe -d defect_energy_summary.json -l {vertex}")
             self.defect_flag = True
 
