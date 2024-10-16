@@ -476,8 +476,7 @@ class DefectCalculation:
                 os.system("rm -r report")
             else:
                 return
-        else:
-            os.system("mkdir report")
+        os.system("mkdir report")
 
         files = [
             "unitcell/unitcell.yaml",
