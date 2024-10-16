@@ -419,7 +419,7 @@ class DefectCalculation:
             pass
         elif input("Submit single defect calculations now ? (y/n): ") == "y":
             open("submit.flag", "w").close()
-            os.system("cd perfect; future vasp_gam")
+            os.system("cd perfect; future vasp_gam {self.partition}")
             os.system(f"future chain vasp_gam {self.partition}")
         else:
             print(f"Edit the calculations in {color.red}defect/*/{color.reset} manually.")
