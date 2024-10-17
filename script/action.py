@@ -446,6 +446,7 @@ def chain(tagDict, submitDir):
 
     assert os.path.exists("defect_in.yaml"), "defect_in.yaml does not exist."
     defect_in = yaml.safe_load(open("defect_in.yaml", "r"))
+    defect_in.update({"perfect": [0]})
 
     input("Here is an endless loop. Press any key to continue. ")
     while True:
@@ -462,7 +463,7 @@ def chain(tagDict, submitDir):
                 subProgress = []
                 # update
                 for v in c:
-                    _submitDir = f"{submitDir}/{name}_{v}"
+                    _submitDir = "perfect" if submitDir == "perfect" else f"{submitDir}/{name}_{v}"
                     status = "ready"
                     isConverged = None
                     try:
@@ -471,6 +472,7 @@ def chain(tagDict, submitDir):
                         isConverged = _statusDict.get("converge", None)
                     except:
                         pass
+                    
                     subProgress.append(
                         {
                             "name": name,

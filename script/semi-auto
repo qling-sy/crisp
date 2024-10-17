@@ -95,7 +95,6 @@ class DefectCalculation:
         self.unitcell_flag = None
 
         # defect
-        self.defect_flag = None
         self.init_flag = True
 
     def cpd(self):
@@ -207,6 +206,7 @@ class DefectCalculation:
         status = json.load(open("structure_opt/status.json")).get("converge", None)
 
         if status == "totally":
+            shutil.copy("structure_opt/CONTCAR", "structure_opt/POSCAR")
             for path in ["band", "dos", "dielectric"]:
                 if not os.path.isfile(f"{path}/POSCAR"):
                     shutil.copy("structure_opt/POSCAR", path)
@@ -222,17 +222,16 @@ class DefectCalculation:
                 if not os.path.isfile(f"{path}/status.json"):
                     os.system(f"cd {path}; future vasp_std {self.partition}")
 
-        if list(showBundle().keys()) == ["totally"]:
-            if not os.path.isfile("unitcell.yaml"):
-                os.system("cd band; vise pb")
-                os.system("cd dos; vise pd")
-                os.system("cd dielectric; vise pdf")
-                os.system("cd dos; pydefect_vasp le -v AECCAR0 AECCAR1 AECCAR2 -i all_electron_charge")
-                os.system(
-                    f"pydefect_vasp u -vb band/vasprun.xml -ob band/OUTCAR -odc dielectric/OUTCAR -odi dielectric/OUTCAR -n '{self.formula}'"
-                )
-            self.unitcell_flag = True
-
+        # if list(showBundle().keys()) == ["totally"]:
+        #     if not os.path.isfile("unitcell.yaml"):
+        #         os.system("cd band; vise pb")
+        #         os.system("cd dos; vise pd")
+        #         os.system("cd dielectric; vise pdf")
+        #         os.system("cd dos; pydefect_vasp le -v AECCAR0 AECCAR1 AECCAR2 -i all_electron_charge")
+        #         os.system(
+        #             f"pydefect_vasp u -vb band/vasprun.xml -ob band/OUTCAR -odc dielectric/OUTCAR -odi dielectric/OUTCAR -n '{self.formula}'"
+        #         )
+        #     self.unitcell_flag = True
         os.chdir(self.pwd)
 
     def defect(self):
@@ -415,16 +414,73 @@ class DefectCalculation:
             print(df)
             open(f"complexOrder{self.order}", "w").close()
 
-        if os.path.isfile("submit.flag"):
-            pass
-        elif input("Submit single defect calculations now ? (y/n): ") == "y":
-            open("submit.flag", "w").close()
-            os.system("cd perfect; future vasp_gam {self.partition}")
+        if input("Submit single defect calculations now ? (y/n): ") == "y":
+            os.system(f"cd perfect; future vasp_gam {self.partition}")
             os.system(f"future chain vasp_gam {self.partition}")
         else:
             print(f"Edit the calculations in {color.red}defect/*/{color.reset} manually.")
 
 
+        # if list(showBundle().keys()) == ["totally"]:
+        #     if not os.path.isfile("analysis.flag"):
+        #         print("cr")
+        #         os.system("pydefect_vasp cr -d *_* perfect")
+        #         print("efnv")
+        #         os.system("pydefect efnv -d *_* -pcr perfect/calc_results.json -u ../unitcell/unitcell.yaml")
+        #         print("dsi")
+        #         os.system("pydefect dsi -d *_*")
+        #         print("dvf")
+        #         os.system("pydefect_util dvf -d *_*")
+        #         print("pbes")
+        #         os.system("pydefect_vasp pbes -d perfect")
+        #         print("beoi")
+        #         os.system("pydefect_vasp beoi -d *_* -pbes perfect/perfect_band_edge_state.json")
+        #         print("bes")
+        #         os.system("pydefect bes -d *_* -pbes perfect/perfect_band_edge_state.json")
+        #         print("dei")
+        #         os.system(
+        #             "pydefect dei -d *_* -pcr perfect/calc_results.json -u ../unitcell/unitcell.yaml -s ../cpd/standard_energies.yaml"
+        #         )
+        #         open("analysis.flag", "w").close()
+
+        #     if not os.path.isfile("defect_energy_summary.json"):
+        #         print("des")
+        #         os.system(
+        #             f"pydefect des -d *_* -u ../unitcell/unitcell.yaml -pbes perfect/perfect_band_edge_state.json -t ../cpd/target_vertices.yaml"
+        #         )
+        #     if not os.path.isfile("calc_summary.json"):
+        #         print("cs")
+        #         os.system("pydefect cs -d *_* -pcr perfect/calc_results.json")
+
+        #     target_vertices = list(yaml.safe_load(open("../cpd/target_vertices.yaml", "r")).keys())[1:]
+        #     for vertex in target_vertices:
+        #         if not os.path.isfile(f"energy_{vertex}.pdf"):
+        #             print(f"pe -l {vertex}")
+        #             os.system(f"pydefect pe -d defect_energy_summary.json -l {vertex}")
+        #     self.defect_flag = True
+
+        #     # If you want to add some completed defects  # pydefect_vasp_util de -d dir -p perfect/POSCAR -n defect_name
+        os.chdir(self.pwd)
+
+    def report(self):
+        print(100 * "=" + "\n" + " " * 40 + "Analysis" + "\n" + 100 * "=")
+
+        if input("Start analysis now ? (y/n): ") != "y":
+            return
+
+        os.chdir("unitcell")
+        if list(showBundle().keys()) == ["totally"]:
+            if not os.path.isfile("unitcell.yaml"):
+                os.system("cd band; vise pb")
+                os.system("cd dos; vise pd")
+                os.system("cd dielectric; vise pdf")
+                os.system("cd dos; pydefect_vasp le -v AECCAR0 AECCAR1 AECCAR2 -i all_electron_charge")
+                os.system(
+                    f"pydefect_vasp u -vb band/vasprun.xml -ob band/OUTCAR -odc dielectric/OUTCAR -odi dielectric/OUTCAR -n '{self.formula}'"
+                )
+        os.chdir(self.pwd)
+        
+        os.chdir("defect")
         if list(showBundle().keys()) == ["totally"]:
             if not os.path.isfile("analysis.flag"):
                 print("cr")
@@ -461,12 +517,9 @@ class DefectCalculation:
                 if not os.path.isfile(f"energy_{vertex}.pdf"):
                     print(f"pe -l {vertex}")
                     os.system(f"pydefect pe -d defect_energy_summary.json -l {vertex}")
-            self.defect_flag = True
 
             # If you want to add some completed defects  # pydefect_vasp_util de -d dir -p perfect/POSCAR -n defect_name
-        os.chdir(self.pwd)
 
-    def report(self):
         print(100 * "=" + "\n" + " " * 40 + "Report" + "\n" + 100 * "=")
 
         os.chdir(self.pwd)
