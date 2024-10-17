@@ -91,9 +91,6 @@ class DefectCalculation:
         self.cpd_flag = None
         self.cpd_info = None
 
-        # unitcell
-        self.unitcell_flag = None
-
         # defect
         self.init_flag = True
 
@@ -236,9 +233,6 @@ class DefectCalculation:
 
     def defect(self):
         print(100 * "=" + "\n" + " " * 40 + "Defect" + "\n" + 100 * "=")
-        if not self.unitcell_flag:
-            print(f"{color.red}unitcell{color.reset} is required for {color.red}defect{color.reset}.")
-            return
 
         os.chdir("defect")
         if not os.path.isfile("SPOSCAR"):
@@ -415,7 +409,8 @@ class DefectCalculation:
             open(f"complexOrder{self.order}", "w").close()
 
         if input("Submit single defect calculations now ? (y/n): ") == "y":
-            os.system(f"cd perfect; future vasp_gam {self.partition}")
+            if not os.path.isfile("perfect/status.json"):
+                os.system(f"cd perfect; future vasp_gam {self.partition}")
             os.system(f"future chain vasp_gam {self.partition}")
         else:
             print(f"Edit the calculations in {color.red}defect/*/{color.reset} manually.")
