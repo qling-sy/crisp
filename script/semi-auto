@@ -31,6 +31,7 @@ def mkdir():
     for directory in directories:
         os.makedirs(directory, exist_ok=True)
 
+
 class DefectCalculation:
     def __init__(self):
         self.init_flag = None
@@ -144,6 +145,17 @@ class DefectCalculation:
                 dir_string = " ".join(cpd_info.keys())
                 dir_string = dir_string.replace("(", "\(").replace(")", "\)")
                 os.system(f"pydefect_vasp mce -d {dir_string}")
+
+            composition_energies = yaml.safe_load(open("composition_energies.yaml", "r"))
+            mol_corr = {"Cl2": 0.614 * 2, "O2": 0.687 * 2, "F2": 0.462 * 2}
+            
+            for formula in mol_corr:
+                if formula in composition_energies:
+                    composition_energies[formula]["energy"] += mol_corr[formula]
+            
+            with open("composition_energies.yaml", "w") as f:
+                yaml.dump(composition_energies, f, default_flow_style=None)
+
             if not os.path.isfile("relative_energies.yaml"):
                 os.system("pydefect sre")
             if not os.path.isfile("target_vertices.yaml"):
@@ -415,7 +427,6 @@ class DefectCalculation:
         else:
             print(f"Edit the calculations in {color.red}defect/*/{color.reset} manually.")
 
-
         # if list(showBundle().keys()) == ["totally"]:
         #     if not os.path.isfile("analysis.flag"):
         #         print("cr")
@@ -474,7 +485,7 @@ class DefectCalculation:
                     f"pydefect_vasp u -vb band/vasprun.xml -ob band/OUTCAR -odc dielectric/OUTCAR -odi dielectric/OUTCAR -n '{self.formula}'"
                 )
         os.chdir(self.pwd)
-        
+
         os.chdir("defect")
         if list(showBundle().keys()) == ["totally"]:
             if not os.path.isfile("analysis.flag"):
@@ -496,24 +507,25 @@ class DefectCalculation:
                 os.system(
                     "pydefect dei -d *_* -pcr perfect/calc_results.json -u ../unitcell/unitcell.yaml -s ../cpd/standard_energies.yaml"
                 )
+
+                if not os.path.isfile("defect_energy_summary.json"):
+                    print("des")
+                    os.system(
+                        f"pydefect des -d *_* -u ../unitcell/unitcell.yaml -pbes perfect/perfect_band_edge_state.json -t ../cpd/target_vertices.yaml"
+                    )
+                if not os.path.isfile("calc_summary.json"):
+                    print("cs")
+                    os.system("pydefect cs -d *_* -pcr perfect/calc_results.json")
+
+                target_vertices = list(yaml.safe_load(open("../cpd/target_vertices.yaml", "r")).keys())[1:]
+                for vertex in target_vertices:
+                    if not os.path.isfile(f"energy_{vertex}.pdf"):
+                        print(f"pe -l {vertex}")
+                        os.system(f"pydefect pe -d defect_energy_summary.json -l {vertex}")
+
                 open("analysis.flag", "w").close()
 
-            if not os.path.isfile("defect_energy_summary.json"):
-                print("des")
-                os.system(
-                    f"pydefect des -d *_* -u ../unitcell/unitcell.yaml -pbes perfect/perfect_band_edge_state.json -t ../cpd/target_vertices.yaml"
-                )
-            if not os.path.isfile("calc_summary.json"):
-                print("cs")
-                os.system("pydefect cs -d *_* -pcr perfect/calc_results.json")
-
-            target_vertices = list(yaml.safe_load(open("../cpd/target_vertices.yaml", "r")).keys())[1:]
-            for vertex in target_vertices:
-                if not os.path.isfile(f"energy_{vertex}.pdf"):
-                    print(f"pe -l {vertex}")
-                    os.system(f"pydefect pe -d defect_energy_summary.json -l {vertex}")
-
-            # If you want to add some completed defects  # pydefect_vasp_util de -d dir -p perfect/POSCAR -n defect_name
+                # If you want to add some completed defects  # pydefect_vasp_util de -d dir -p perfect/POSCAR -n defect_name
 
         print(100 * "=" + "\n" + " " * 40 + "Report" + "\n" + 100 * "=")
 
@@ -566,7 +578,6 @@ class DefectCalculation:
 
         print(f"The report is generated in {color.red}report{color.reset}.")
         print("See you again in another time and place.")
-
 
 
 def main():

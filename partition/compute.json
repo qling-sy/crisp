@@ -1,5 +1,5 @@
 {
-    "ncore": 6,
+    "ncore": 4,
     "nsim": 16,
     "ncpu": 48,
     "head": "#SBATCH --qos=cpu",
