@@ -23,7 +23,7 @@ class Incar:
         for i in lines:
             i = i.strip()
             if "=" in i and i[0] not in "!#":
-                key, value = i.split("=")
+                key, value = i.split("=")[:2]
                 value = value.split("#")[0].split("!")[0]
                 key = key.strip()
                 value = value.strip()
