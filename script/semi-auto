@@ -148,11 +148,11 @@ class DefectCalculation:
 
             composition_energies = yaml.safe_load(open("composition_energies.yaml", "r"))
             mol_corr = {"Cl2": 0.614 * 2, "O2": 0.687 * 2, "F2": 0.462 * 2}
-            
+
             for formula in mol_corr:
                 if formula in composition_energies:
                     composition_energies[formula]["energy"] += mol_corr[formula]
-            
+
             with open("composition_energies.yaml", "w") as f:
                 yaml.dump(composition_energies, f, default_flow_style=None)
 
@@ -250,7 +250,7 @@ class DefectCalculation:
         if not os.path.isfile("SPOSCAR"):
             os.system("pydefect s -p ../unitcell/structure_opt/CONTCAR --max_atoms 400")
 
-        if self.interstitial and "interstitials" not in json.load(open("supercell_info.json")):
+        if self.interstitial and json.load(open("supercell_info.json"))["interstitials"] == []:
             print("The candidates of interstitials are listed below:")
             os.system("pydefect_print ../unitcell/dos/volumetric_data_local_extrema.json")
             interstitial_sites = input("Interstitials to calculate: ")
