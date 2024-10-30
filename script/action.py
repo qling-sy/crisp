@@ -29,7 +29,7 @@ def showPartition():
         partitionStatus = json.load(open(f"{rcTmpPath}/partitionStatus.json"))
         df = pd.DataFrame(partitionStatus)
         # cluster partition busyness
-        # homelab 2690v2 99
+        # 2690v2 p100 test 99
         df.columns = ["cluster", "partition", "busyness"]
         print(df)
 

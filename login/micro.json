@@ -8,7 +8,8 @@
     "workdir": "/share/home/ckduan/rc-tmp",
     "slave": [
         "micro",
-        "ckduan2"
+        "ckduan2",
+        "test"
     ],
     "resource_manager": "slurm",
     "partitions": [

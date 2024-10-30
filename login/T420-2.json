@@ -10,7 +10,8 @@
         "hh20",
         "micro",
         "homelab",
-        "ckduan2"
+        "ckduan2",
+        "test"
     ],
     "resource_manager": "slurm",
     "partitions": [],

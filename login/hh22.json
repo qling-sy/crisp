@@ -1,0 +1,20 @@
+{
+    "nickname": "hh22",
+    "host": "211.86.151.113",
+    "username": "duguex",
+    "password": "V-ng6kAYHb",
+    "port": 22,
+    "totp_secret": "3KZT2UOITHT34HTCIHVKIO3HWQ",
+    "workdir": "/home/phys/duguex/rc-tmp",
+    "slave": [
+        "hh20",
+        "micro",
+        "ckduan2",
+        "test"
+    ],
+    "resource_manager": "slurm",
+    "partitions": [
+        "test"
+    ],
+    "python": "/home/phys/duguex/miniconda3/bin/python"
+}

@@ -1,0 +1,12 @@
+{
+    "ncore": 8,
+    "nsim": 16,
+    "ncpu": 64,
+    "env": null,
+    "vasp_gam": "/opt/singularity/3.11.0/bin/singularity run /home/phys/duguex/container/vasp_6.4.3_oneapi_6138.sif mpirun vasp_gam",
+    "vasp_ncl": "/opt/singularity/3.11.0/bin/singularity run /home/phys/duguex/container/vasp_6.4.3_oneapi_6138.sif mpirun vasp_ncl",
+    "vasp_std": "/opt/singularity/3.11.0/bin/singularity run /home/phys/duguex/container/vasp_6.4.3_oneapi_6138.sif mpirun vasp_std",
+    "master": "hh22",
+    "speed": 3,
+    "bias": 100
+}

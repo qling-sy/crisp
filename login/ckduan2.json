@@ -8,7 +8,8 @@
     "workdir": "/home/phys/ckduan2/rc-tmp",
     "slave": [
         "micro",
-        "ckduan2"
+        "ckduan2",
+        "test"
     ],
     "resource_manager": "lsf",
     "partitions": [
