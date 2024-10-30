@@ -9,7 +9,7 @@
     "slave": [
         "micro",
         "ckduan2",
-        "test"
+        "hh22"
     ],
     "resource_manager": "lsf",
     "partitions": [
