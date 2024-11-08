@@ -142,12 +142,11 @@ class DefectCalculation:
 
         # post-processing
         if not os.path.isfile("analysis.flag") and list(showBundle().keys()) == ["totally"]:
-
             # 生成composition_energies.yaml
-            if not os.path.isfile("composition_energies.yaml"):
-                dir_string = " ".join(cpd_info.keys())
-                dir_string = dir_string.replace("(", "\(").replace(")", "\)")
-                os.system(f"pydefect_vasp mce -d {dir_string}")
+            # if not os.path.isfile("composition_energies.yaml"):
+            dir_string = " ".join(cpd_info.keys())
+            dir_string = dir_string.replace("(", "\(").replace(")", "\)")
+            os.system(f"pydefect_vasp mce -d {dir_string}")
 
             # 双原子气体能量修正
             composition_energies = yaml.safe_load(open("composition_energies.yaml", "r"))
@@ -165,37 +164,39 @@ class DefectCalculation:
                 os.system("pydefect sre")
 
             # 生成端点
-            if not os.path.isfile("target_vertices.yaml"):
-                relative_energies = yaml.safe_load(open("relative_energies.yaml", "r"))
-                target_composition = Composition(self.formula)
-                target_formula = None
-                for formula in relative_energies:
-                    composition = Composition(formula)
-                    if composition == target_composition:
-                        target_formula = formula
-                        break
+            # if not os.path.isfile("target_vertices.yaml"):
+            relative_energies = yaml.safe_load(open("relative_energies.yaml", "r"))
+            target_composition = Composition(self.formula)
+            target_formula = None
+            for formula in relative_energies:
+                composition = Composition(formula)
+                if composition == target_composition:
+                    target_formula = formula
+                    break
 
-                # 调节不稳定化合物能量
-                if target_formula is None:
-                    print(f"Cannot find {self.formula} in cpd calculations.")
-                else:
-                    origin_energy = relative_energies[target_formula]
-                    current_energy = origin_energy
+            # 调节不稳定化合物能量
+            if target_formula is None:
+                print(f"Cannot find {self.formula} in cpd calculations.")
+            else:
+                origin_energy = relative_energies[target_formula]
+                current_energy = origin_energy
+                os.system(f'pydefect cv -t "{formula}"')
+                while not os.path.isfile("chem_pot_diag.json"):
+                    current_energy -= 0.01
+                    relative_energies[target_formula] = current_energy
+                    with open("relative_energies.yaml", "w") as f:
+                        yaml.dump(relative_energies, f, default_flow_style=None)
                     os.system(f'pydefect cv -t "{formula}"')
-                    while not os.path.isfile("chem_pot_diag.json"):
-                        current_energy -= 0.01
-                        relative_energies[target_formula] = current_energy
-                        with open("relative_energies.yaml", "w") as f:
-                            yaml.dump(relative_energies, f, default_flow_style=None)
-                        os.system(f'pydefect cv -t "{formula}"')
-                    if current_energy != origin_energy:
-                        print(f"Energy of {self.formula} is adjusted from {origin_energy} to {current_energy}.")
+                if current_energy != origin_energy:
+                    print(f"Energy of {self.formula} is adjusted from {origin_energy} to {current_energy}.")
+
+            os.system("pydefect pc")
 
             if os.path.isfile("target_vertices.yaml"):
                 open("analysis.flag", "w").close()
 
-            if not os.path.isfile("cpd.pdf"):
-                os.system("pydefect pc")
+            # if not os.path.isfile("cpd.pdf"):
+            #     os.system("pydefect pc")
 
             # self.cpd_flag = True
 
@@ -255,14 +256,14 @@ class DefectCalculation:
             open("submit.flag", "w").close()
 
         if not os.path.isfile("analysis.flag") and list(showBundle().keys()) == ["totally"]:
-            if not os.path.isfile("unitcell.yaml"):
-                os.system("cd band; vise pb")
-                os.system("cd dos; vise pd")
-                os.system("cd dielectric; vise pdf")
-                os.system("cd dos; pydefect_vasp le -v AECCAR0 AECCAR1 AECCAR2 -i all_electron_charge")
-                os.system(
-                    f"pydefect_vasp u -vb band/vasprun.xml -ob band/OUTCAR -odc dielectric/OUTCAR -odi dielectric/OUTCAR -n '{self.formula}'"
-                )
+            # if not os.path.isfile("unitcell.yaml"):
+            os.system("cd band; vise pb")
+            os.system("cd dos; vise pd")
+            os.system("cd dielectric; vise pdf")
+            os.system("cd dos; pydefect_vasp le -v AECCAR0 AECCAR1 AECCAR2 -i all_electron_charge")
+            os.system(
+                f"pydefect_vasp u -vb band/vasprun.xml -ob band/OUTCAR -odc dielectric/OUTCAR -odi dielectric/OUTCAR -n '{self.formula}'"
+            )
 
             open("analysis.flag", "w").close()
         os.chdir(self.pwd)
@@ -282,7 +283,7 @@ class DefectCalculation:
                 return
 
         if self.interstitial and json.load(open("supercell_info.json"))["interstitials"] == []:
-            if os.path.isfile("unitcell/analysis.flag"):
+            if os.path.isfile("../unitcell/analysis.flag"):
                 print("The candidates of interstitials are listed below:")
                 os.system("pydefect_print ../unitcell/dos/volumetric_data_local_extrema.json")
                 interstitial_sites = input("Interstitials to calculate: ")
