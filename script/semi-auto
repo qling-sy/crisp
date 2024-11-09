@@ -275,7 +275,7 @@ class DefectCalculation:
         # construct supercell
         if not os.path.isfile("SPOSCAR"):
             if os.path.isfile("../unitcell/structure_opt/status.json") and json.load(open("../unitcell/structure_opt/status.json")).get("converge", None) == "totally":
-                os.system("pydefect s -p ../unitcell/structure_opt/CONTCAR --max_atoms 400")
+                os.system("pydefect s -p ../unitcell/structure_opt/POSCAR --max_atoms 400")
             else:
                 print(f"{color.red}structure_opt (structure_opt/status.json){color.reset} is not converged.")
                 return
