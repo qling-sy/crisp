@@ -160,8 +160,7 @@ class DefectCalculation:
                 yaml.dump(composition_energies, f, default_flow_style=None)
 
             # 生成relative, standard energy
-            if not os.path.isfile("relative_energies.yaml"):
-                os.system("pydefect sre")
+            os.system("pydefect sre")
 
             # 生成端点
             # if not os.path.isfile("target_vertices.yaml"):
