@@ -240,16 +240,16 @@ class DefectCalculation:
                 os.makedirs(path, exist_ok=True)
                 shutil.copy("structure_opt/POSCAR", f"{path}/POSCAR")
                 shutil.copy("structure_opt/prior_info.yaml", f"{path}/prior_info.yaml")
-                # if not vaspInputCheck(path):
-                #     if path == "band":
-                #         os.system(f"cd {path}; vise vs -x pbesol -t band")
-                #     elif path == "dielectric":
-                #         os.system(f"cd {path}; vise vs -x pbesol -t dielectric_dfpt")
-                #     else:
-                #         os.system(f"cd {path}; vise vs -x pbesol -t dos -uis LVTOT True LAECHG True KPAR 1")
+                if not vaspInputCheck(path):
+                    if path == "band":
+                        os.system(f"cd {path}; vise vs -x pbesol -t band --uniform_kpt_mode")
+                    elif path == "dielectric":
+                        os.system(f"cd {path}; vise vs -x pbesol -t dielectric_dfpt --uniform_kpt_mode")
+                    else:
+                        os.system(f"cd {path}; vise vs -x pbesol -t dos -uis LVTOT True LAECHG True KPAR 1 --uniform_kpt_mode")
 
-                # if not os.path.isfile(f"{path}/status.json"):
-                #     os.system(f"cd {path}; future vasp_std {self.partition}")
+                if not os.path.isfile(f"{path}/status.json"):
+                    os.system(f"cd {path}; future vasp_std {self.partition}")
 
             open("submit.flag", "w").close()
 
