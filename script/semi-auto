@@ -143,10 +143,10 @@ class DefectCalculation:
         # post-processing
         if not os.path.isfile("analysis.flag") and list(showBundle().keys()) == ["totally"]:
             # 生成composition_energies.yaml
-            # if not os.path.isfile("composition_energies.yaml"):
-            dir_string = " ".join(cpd_info.keys())
-            dir_string = dir_string.replace("(", "\(").replace(")", "\)")
-            os.system(f"pydefect_vasp mce -d {dir_string}")
+            if not os.path.isfile("composition_energies.yaml"):
+                dir_string = " ".join(cpd_info.keys())
+                dir_string = dir_string.replace("(", "\(").replace(")", "\)")
+                os.system(f"pydefect_vasp mce -d {dir_string}")
 
             # 双原子气体能量修正
             composition_energies = yaml.safe_load(open("composition_energies.yaml", "r"))
