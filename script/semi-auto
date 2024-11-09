@@ -250,7 +250,7 @@ class DefectCalculation:
 
                 if not os.path.isfile(f"{path}/status.json"):
                     os.system(f"cd {path}; future vasp_std {self.partition}")
-
+            shutil.copy("dos/POSCAR", "structure_opt/POSCAR")
             open("submit.flag", "w").close()
 
         if not os.path.isfile("analysis.flag") and list(showBundle().keys()) == ["totally"]:
