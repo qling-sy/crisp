@@ -496,14 +496,17 @@ class DefectCalculation:
             if not os.path.isfile("calc_summary.json"):
                 print("cs")
                 os.system("pydefect cs -d *_* -pcr perfect/calc_results.json")
+            
+            open("analysis.flag", "w").close()
 
+        if os.path.isfile("../cpd/target_vertices.yaml") and os.path.isfile("defect_energy_summary.json"):
             target_vertices = list(yaml.safe_load(open("../cpd/target_vertices.yaml", "r")).keys())[1:]
             for vertex in target_vertices:
                 if not os.path.isfile(f"energy_{vertex}.pdf"):
                     print(f"pe -l {vertex}")
                     os.system(f"pydefect pe -d defect_energy_summary.json -l {vertex}")
 
-            open("analysis.flag", "w").close()
+
 
             # If you want to add some completed defects  # pydefect_vasp_util de -d dir -p perfect/POSCAR -n defect_name
 
