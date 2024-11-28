@@ -58,9 +58,7 @@ def countMethod(queryResultAsList):
 
 
 def dumpPoscar(sysInfoAsDict, path="."):
-    structure = Structure(
-        lattice=np.eye(3), species=["H"], coords=[[0, 0, 0]]
-    ).from_dict(sysInfoAsDict["structure"])
+    structure = Structure.from_dict(sysInfoAsDict["structure"])
     poscar = structure.to(
         os.path.join(".", sysInfoAsDict["material_id"].replace("mp-", "") + f".{sysInfoAsDict['formula_pretty']}.vasp"),
         "poscar",
