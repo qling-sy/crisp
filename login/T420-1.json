@@ -7,7 +7,9 @@
     "totp_secret": null,
     "workdir": "/home/c606/rc-tmp",
     "slave": [
+        "hh20",
         "micro",
+        "homelab",
         "ckduan2",
         "hh22"
     ],
