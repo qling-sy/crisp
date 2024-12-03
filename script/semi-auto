@@ -229,19 +229,27 @@ class DefectCalculation:
         # structure opt 是一切的基础，单独处理
         # find unitcell in cpd and make link
         if not os.path.isdir("structure_opt"):
-            for path, formula in self.cpd_info.items():
-                composition = Composition(formula)
-                if composition == Composition(self.formula):
-                    os.symlink(f"../cpd/{path}", "structure_opt")
-                    print(f"Link has been created to {color.red}cpd/{path}{color.reset}.")
-                    break
+            if not small_set:
+                for path, formula in self.cpd_info.items():
+                    composition = Composition(formula)
+                    if composition == Composition(self.formula):
+                        os.symlink(f"../cpd/{path}", "structure_opt")
+                        print(f"Link has been created to {color.red}cpd/{path}{color.reset}.")
+                        break
+                else:
+                    os.makedirs("structure_opt", exist_ok=True)
+                    print(f"Fail to find {self.formula} in cpd calculations.")
+                    print(
+                        f"Please provide unitcell structure in {color.red}unitcell/structure_opt{color.reset}"
+                    )
+                    return
             else:
                 os.makedirs("structure_opt", exist_ok=True)
-                print(f"Fail to find {self.formula} in cpd calculations.")
                 print(
                     f"Please provide unitcell structure in {color.red}unitcell/structure_opt{color.reset}"
                 )
                 return
+
 
         # generate POSCAR and other input
         if not vaspInputCheck("structure_opt"):
