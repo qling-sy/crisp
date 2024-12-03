@@ -21,7 +21,15 @@ def check_basic_info():
     print("Check basic_info.json ...")
     if os.path.isfile("basic_info.json"):
         basic_info = json.load(open("basic_info.json"))
-        for key in ["formula", "dopant_element", "interstitial", "complex_defect", "partition", "order", "distance_cutoff"]:
+        for key in [
+            "formula",
+            "dopant_element",
+            "interstitial",
+            "complex_defect",
+            "partition",
+            "order",
+            "distance_cutoff",
+        ]:
             if key not in basic_info:
                 print(f"{color.red}basic_info.json{color.reset} is broken. ")
                 print(f"Remove {color.red}basic_info.json{color.reset} and rerun this script.")
@@ -35,7 +43,9 @@ def check_basic_info():
         complex_defect = input("Complex defect? (y/n): ") == "y"
         partition = input("Preferred partition: ")
         order = int(input("Complex order: ")) if complex_defect else None
-        distance_cutoff = float(input("Distance cutoff between defects: ")) if complex_defect else None
+        distance_cutoff = (
+            float(input("Distance cutoff between defects: ")) if complex_defect else None
+        )
 
         basic_info = dict(
             formula=formula,
@@ -63,7 +73,9 @@ class DefectCalculation:
         print("Dealing defects")
         print("Thank material project (pydefect@kumagai-group)")
         print("Powered by CRISP (Mingzhe Liu)")
-        print(f"Require {color.red}pydefect{color.reset} (https://kumagai-group.github.io/pydefect/)")
+        print(
+            f"Require {color.red}pydefect{color.reset} (https://kumagai-group.github.io/pydefect/)"
+        )
         print(f"Require {color.red}mp_api{color.reset} (https://docs.materialsproject.org/).")
         print(f"Dir: {color.red}{os.getcwd()}{color.reset}")
         os.system("tree -d")
@@ -104,7 +116,9 @@ class DefectCalculation:
 
         # generate cpd POSCAR
         if not os.listdir():
-            os.system(f"pydefect_vasp mp -e {' '.join(self.intrinsic_element + self.dopant_element)} --e_above_hull 0.0005")
+            os.system(
+                f"pydefect_vasp mp -e {' '.join(self.intrinsic_element + self.dopant_element)} --e_above_hull 0.0005"
+            )
 
         if os.path.isfile("cpd_info.json"):
             cpd_info = json.load(open("cpd_info.json"))
@@ -187,7 +201,9 @@ class DefectCalculation:
                         yaml.dump(relative_energies, f, default_flow_style=None)
                     os.system(f'pydefect cv -t "{formula}"')
                 if current_energy != origin_energy:
-                    print(f"Energy of {self.formula} is adjusted from {origin_energy} to {current_energy}.")
+                    print(
+                        f"Energy of {self.formula} is adjusted from {origin_energy} to {current_energy}."
+                    )
 
             os.system("pydefect pc")
 
@@ -201,9 +217,9 @@ class DefectCalculation:
 
         os.chdir(self.pwd)
 
-    def unitcell(self):
+    def unitcell(self, small_set):
         # print(100 * "=" + "\n" + " " * 40 + "Unitcell" + "\n" + 100 * "=")
-        if not os.path.isfile("cpd/analysis.flag"):
+        if not small_set and not os.path.isfile("cpd/analysis.flag"):
             print(f"{color.red}analysis.flag{color.reset} not found in {color.red}cpd{color.reset}")
             return
 
@@ -222,7 +238,9 @@ class DefectCalculation:
             else:
                 os.makedirs("structure_opt", exist_ok=True)
                 print(f"Fail to find {self.formula} in cpd calculations.")
-                print(f"Please provide unitcell structure in {color.red}unitcell/structure_opt{color.reset}")
+                print(
+                    f"Please provide unitcell structure in {color.red}unitcell/structure_opt{color.reset}"
+                )
                 return
 
         # generate POSCAR and other input
@@ -244,9 +262,13 @@ class DefectCalculation:
                     if path == "band":
                         os.system(f"cd {path}; vise vs -x pbesol -t band --uniform_kpt_mode")
                     elif path == "dielectric":
-                        os.system(f"cd {path}; vise vs -x pbesol -t dielectric_dfpt --uniform_kpt_mode")
+                        os.system(
+                            f"cd {path}; vise vs -x pbesol -t dielectric_dfpt --uniform_kpt_mode"
+                        )
                     else:
-                        os.system(f"cd {path}; vise vs -x pbesol -t dos -uis LVTOT True LAECHG True KPAR 1 --uniform_kpt_mode")
+                        os.system(
+                            f"cd {path}; vise vs -x pbesol -t dos -uis LVTOT True LAECHG True KPAR 1 --uniform_kpt_mode"
+                        )
 
                 if not os.path.isfile(f"{path}/status.json"):
                     os.system(f"cd {path}; future vasp_std {self.partition}")
@@ -274,10 +296,16 @@ class DefectCalculation:
 
         # construct supercell
         if not os.path.isfile("SPOSCAR"):
-            if os.path.isfile("../unitcell/structure_opt/status.json") and json.load(open("../unitcell/structure_opt/status.json")).get("converge", None) == "totally":
+            if (
+                os.path.isfile("../unitcell/structure_opt/status.json")
+                and json.load(open("../unitcell/structure_opt/status.json")).get("converge", None)
+                == "totally"
+            ):
                 os.system("pydefect s -p ../unitcell/structure_opt/POSCAR --max_atoms 400")
             else:
-                print(f"{color.red}structure_opt (structure_opt/status.json){color.reset} is not converged.")
+                print(
+                    f"{color.red}structure_opt (structure_opt/status.json){color.reset} is not converged."
+                )
                 return
 
         if self.interstitial and json.load(open("supercell_info.json"))["interstitials"] == []:
@@ -287,11 +315,14 @@ class DefectCalculation:
                 interstitial_sites = input("Interstitials to calculate: ")
                 while input(f"Interstitials: {interstitial_sites}. Confirm (y/n): ") != "y":
                     interstitial_sites = input("Interstitials to calculate: ")
-                os.system(f"pydefect_util ai --local_extrema ../unitcell/dos/volumetric_data_local_extrema.json -i {interstitial_sites}")
+                os.system(
+                    f"pydefect_util ai --local_extrema ../unitcell/dos/volumetric_data_local_extrema.json -i {interstitial_sites}"
+                )
             else:
-                print(f"{color.red}dos(unitcell/analysis.flag){color.reset} is required to generate interstitials.")
+                print(
+                    f"{color.red}dos(unitcell/analysis.flag){color.reset} is required to generate interstitials."
+                )
 
-        
         if not os.path.isfile("defect_in.yaml"):
             if self.dopant_element:
                 os.system(f"pydefect ds -d {' '.join(self.dopant_element)}")
@@ -319,7 +350,9 @@ class DefectCalculation:
         if self.complex_defect and not os.path.isfile(f"complexOrder{self.order}"):
             # current defect includes all the defects in defect_in.yaml
             # find proper defects with order, i.e. the count of "+" in defect name
-            current_defect_list = [defect for defect in defect_in.keys() if defect.count("+") == self.order]
+            current_defect_list = [
+                defect for defect in defect_in.keys() if defect.count("+") == self.order
+            ]
             complex_info = []
             exchange_list = []
             for currentDefect in current_defect_list:
@@ -339,7 +372,9 @@ class DefectCalculation:
                 current_defect_entry = json.load(open(f"{current_defect_path}/defect_entry.json"))
                 current_defect_center = current_defect_entry["defect_center"]
                 current_defect_structure = Structure.from_dict(current_defect_entry["structure"])
-                current_defect_structure.to(fmt="poscar", filename=f"{current_defect_path}/POSCAR-fine")
+                current_defect_structure.to(
+                    fmt="poscar", filename=f"{current_defect_path}/POSCAR-fine"
+                )
                 lattice_matrix = current_defect_entry["structure"]["lattice"]["matrix"]
 
                 os.chdir(current_defect_path)
@@ -386,8 +421,14 @@ class DefectCalculation:
 
                 os.system(f"cd {current_defect_path}; pydefect_vasp de")
 
-                new_defect_path_list = [f"{current_defect_path}/{newDefect}_{_defect_in[newDefect][0]}" for newDefect in _defect_in]
-                new_defect_center_list = [json.load(open(f"{path}/defect_entry.json"))["defect_center"] for path in new_defect_path_list]
+                new_defect_path_list = [
+                    f"{current_defect_path}/{newDefect}_{_defect_in[newDefect][0]}"
+                    for newDefect in _defect_in
+                ]
+                new_defect_center_list = [
+                    json.load(open(f"{path}/defect_entry.json"))["defect_center"]
+                    for path in new_defect_path_list
+                ]
 
                 current_defect_center = np.array(current_defect_center)
                 new_defect_center_list = np.array(new_defect_center_list)
@@ -412,7 +453,9 @@ class DefectCalculation:
                 defect_path_mapping = {}
                 for defect in good_defect_in:
                     for valence in good_defect_in[defect]:
-                        defect_path_mapping[f"{currentDefect}+{defect}_{valence}"] = f"{current_defect_path}/{defect}_{valence}"
+                        defect_path_mapping[f"{currentDefect}+{defect}_{valence}"] = (
+                            f"{current_defect_path}/{defect}_{valence}"
+                        )
 
                 for defect, path in defect_path_mapping.items():
                     # shift all atoms back
@@ -423,9 +466,13 @@ class DefectCalculation:
                     os.system(f"vise vs -x pbesol -t defect -k 0.1 -d {path}")
                     # regenerate defect entry
                     os.system(f"rm {path}/defect_entry.json")
-                    os.system(f"pydefect_vasp_util de -d {path} -p perfect/POSCAR -n {defect.rsplit('_', 1)[0]}")
+                    os.system(
+                        f"pydefect_vasp_util de -d {path} -p perfect/POSCAR -n {defect.rsplit('_', 1)[0]}"
+                    )
 
-                good_defect_in = {f"{currentDefect}+{defect}": good_defect_in[defect] for defect in good_defect_in}
+                good_defect_in = {
+                    f"{currentDefect}+{defect}": good_defect_in[defect] for defect in good_defect_in
+                }
 
                 defect_in = yaml.safe_load(open("defect_in.yaml"))
                 defect_in.update(good_defect_in)
@@ -465,12 +512,13 @@ class DefectCalculation:
             else:
                 print(f"Edit the calculations in {color.red}defect/*/{color.reset} manually.")
 
-
         if not os.path.isfile("analysis.flag") and list(showBundle().keys()) == ["totally"]:
             print("cr")
             os.system("pydefect_vasp cr -d *_* perfect")
             print("efnv")
-            os.system("pydefect efnv -d *_* -pcr perfect/calc_results.json -u ../unitcell/unitcell.yaml")
+            os.system(
+                "pydefect efnv -d *_* -pcr perfect/calc_results.json -u ../unitcell/unitcell.yaml"
+            )
             print("dsi")
             os.system("pydefect dsi -d *_*")
             print("dvf")
@@ -494,17 +542,19 @@ class DefectCalculation:
             if not os.path.isfile("calc_summary.json"):
                 print("cs")
                 os.system("pydefect cs -d *_* -pcr perfect/calc_results.json")
-            
+
             open("analysis.flag", "w").close()
 
-        if os.path.isfile("../cpd/target_vertices.yaml") and os.path.isfile("defect_energy_summary.json"):
-            target_vertices = list(yaml.safe_load(open("../cpd/target_vertices.yaml", "r")).keys())[1:]
+        if os.path.isfile("../cpd/target_vertices.yaml") and os.path.isfile(
+            "defect_energy_summary.json"
+        ):
+            target_vertices = list(yaml.safe_load(open("../cpd/target_vertices.yaml", "r")).keys())[
+                1:
+            ]
             for vertex in target_vertices:
                 if not os.path.isfile(f"energy_{vertex}.pdf"):
                     print(f"pe -l {vertex}")
                     os.system(f"pydefect pe -d defect_energy_summary.json -l {vertex}")
-
-
 
             # If you want to add some completed defects  # pydefect_vasp_util de -d dir -p perfect/POSCAR -n defect_name
 
@@ -572,8 +622,11 @@ class DefectCalculation:
 
 def main():
     defect_calculation = DefectCalculation()
-    defect_calculation.cpd()
-    defect_calculation.unitcell()
+    print("Do you want to do full set of calculations, (y)")
+    small_set = input("or just starts from a given unitcell? (n)") == 'n'
+    if not small_set:
+        defect_calculation.cpd()
+    defect_calculation.unitcell(small_set=small_set)
     defect_calculation.defect()
     defect_calculation.report()
 
