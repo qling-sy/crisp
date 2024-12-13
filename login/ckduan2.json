@@ -4,10 +4,12 @@
     "username": "ckduan2",
     "password": "9oS!EmJ3g1EJ",
     "port": 22,
-    "totp_secret": "STSMMMW27XRBH46U2N26EBYVOY",
+    "totp_secret": null,
     "workdir": "/home/phys/ckduan2/rc-tmp",
     "slave": [
+        "hh20",
         "micro",
+        "homelab",
         "ckduan2",
         "hh22"
     ],
