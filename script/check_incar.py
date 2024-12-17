@@ -1,11 +1,11 @@
-#!/home/duguex/.conda/envs/pydefect/bin/python python3
+#!/home/duguex/.conda/envs/pydefect/bin/python
 
 from pymatgen.io.vasp import Incar
 from pymatgen.core import Structure
 import json
 from copy import deepcopy
 
-converted_repo = json.load(open("~/rc-tmp/small_repo.json"))
+converted_repo = json.load(open("/home/duguex/rc-tmp/small_repo.json"))
 small_repo = {tuple(k.split("_")): v for k, v in converted_repo.items()}
 
 poscar = Structure.from_file("POSCAR")
@@ -24,8 +24,12 @@ else:
 
 incar = Incar.from_file("INCAR")
 tmp_repo = deepcopy(small_repo[symbol_list])
+
 for key, value in incar.items():
-    print(f"{key:<20} = {value:<20} {str(tmp_repo.pop(key, None)):<20}")
+    values_repo = tmp_repo.pop(key, None)
+    if value not in values_repo:
+        print(f"{key:<20} = {value:<20} {str(values_repo):<20}")
+
 if tmp_repo:
     print(60 * "#")
     print("As a reminder, the following INCAR tags are not in the repo:")
