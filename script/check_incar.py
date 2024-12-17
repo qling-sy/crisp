@@ -1,0 +1,34 @@
+#!/home/duguex/.conda/envs/pydefect/bin/python python3
+
+from pymatgen.io.vasp import Incar
+from pymatgen.core import Structure
+import json
+from copy import deepcopy
+
+converted_repo = json.load(open("~/rc-tmp/small_repo.json"))
+small_repo = {tuple(k.split("_")): v for k, v in converted_repo.items()}
+
+poscar = Structure.from_file("POSCAR")
+symbol_list = tuple([i.symbol for i in poscar.elements])
+
+if symbol_list in small_repo:
+    print("嘻嘻")
+else:
+    print("不嘻嘻")
+    symbol_list = tuple(input(f"没有找到当前目录的体系{symbol_list}, 看看其他的？").strip().split())
+    if symbol_list in small_repo:
+        print("嘻嘻")
+    else:
+        print("不嘻嘻")
+        exit()
+
+incar = Incar.from_file("INCAR")
+tmp_repo = deepcopy(small_repo[symbol_list])
+for key, value in incar.items():
+    print(f"{key:<20} = {value:<20} {str(tmp_repo.pop(key, None)):<20}")
+if tmp_repo:
+    print(60 * "#")
+    print("As a reminder, the following INCAR tags are not in the repo:")
+    for key, value in tmp_repo.items():
+        print(f"{key:<20} = {str(value):<20}")
+

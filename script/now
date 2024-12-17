@@ -5,7 +5,6 @@ from action import moveAll, removeAll, show, showPartition, showJob, showBundle
 
 
 def main():
-    parser = argparse.ArgumentParser()
     parser = argparse.ArgumentParser(
         description=f"An Interactive Interface for CRISP (Computation Resource Integration and Sharing Platform)"
     )
