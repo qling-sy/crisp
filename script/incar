@@ -25,9 +25,12 @@ else:
 incar = Incar.from_file("INCAR")
 tmp_repo = deepcopy(small_repo[symbol_list])
 
+print(60 * "#")
+print(" ".join(symbol_list))
+print(60 * "#")
 for key, value in incar.items():
     values_repo = tmp_repo.pop(key, None)
-    if value not in values_repo:
+    if values_repo is not None and value not in values_repo:
         print(f"{key:<20} = {value:<20} {str(values_repo):<20}")
 
 if tmp_repo:
