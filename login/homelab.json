@@ -17,7 +17,7 @@
     "partitions": [
         "2690v2",
         "7R12",
-		"p100",
+        "7940x",
         "6138"
     ],
     "python": "/home/duguex/.conda/envs/pydefect/bin/python"

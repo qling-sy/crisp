@@ -4,11 +4,11 @@
     "ncpu": 48,
     "head": null,
     "env": null,
-    "vasp_gam": "singularity run ~/container/vasp_6.4.3_aocc_zen2.sif mpirun vasp_gam",
-    "vasp_ncl": "singularity run ~/container/vasp_6.4.3_aocc_zen2.sif mpirun vasp_ncl",
-    "vasp_std": "singularity run ~/container/vasp_6.4.3_aocc_zen2.sif mpirun vasp_std",
+    "vasp_gam": "singularity run ~/container/vasp_6.5_zen2.sif mpirun vasp_gam",
+    "vasp_ncl": "singularity run ~/container/vasp_6.5_zen2.sif mpirun vasp_ncl",
+    "vasp_std": "singularity run ~/container/vasp_6.5_zen2.sif mpirun vasp_std",
 	"zfs": "/home/duguex/.conda/envs/zfs/bin/mpirun -np 36 /home/duguex/.conda/envs/zfs/bin/python -O ~/container/zfs/run.py -p CONTCAR -w WAVECAR -k 1 -s 1 -g && rm WAVECAR CHG*;",
     "master": "homelab",
     "speed": 2,
-    "bias": 100
+    "bias": 0
 }

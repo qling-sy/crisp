@@ -9,11 +9,10 @@
     "slave": [
         "hh20",
         "micro",
-        "homelab",
         "ckduan2",
         "hh22"
     ],
-    "resource_manager": "slurm",
+    "resource_manager": null,
     "partitions": [],
     "python": "/home/c606/.conda/envs/defect/bin/python"
 }
