@@ -10,5 +10,5 @@
 	"zfs": "/home/duguex/.conda/envs/zfs/bin/mpirun -np 16 /home/duguex/.conda/envs/zfs/bin/python -O ~/container/zfs/run.py -p CONTCAR -w WAVECAR -k 1 -s 1 -g && rm WAVECAR CHG*;",
     "master": "homelab",
     "speed": 1,
-    "bias": 100
+    "bias": 10000
 }

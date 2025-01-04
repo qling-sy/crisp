@@ -10,5 +10,5 @@
 	"zfs": "~/anaconda3/bin/mpirun -np 36 ~/anaconda3/bin/python -O ~/container/zfs/run.py -p CONTCAR -w WAVECAR -k 1 -s 1 -g && rm WAVECAR CHG*;",
     "master": "micro",
     "speed": 2.5,
-    "bias": 0
+    "bias": 100
 }
