@@ -190,7 +190,7 @@ if __name__ == "__main__":
     # material project api key
     api_key = "h23tbqBbyWBRqWSF4ar6yblZg1eGlEu3"
     # repoDir = "/home/duguex/mp_repo"
-    repoDir = os.path.join(os.path.expanduser("~"), "sambashare/mp_repo")
+    repoDir = os.path.join(os.path.expanduser("~"), "backup/mp_repo")
     mpdb = mpDataBase(api_key, repoDir)
     # the method used to calculate the energy, it can be R2SCAN SCAN GGA PBESol
     parser = argparse.ArgumentParser(description=f"Query the material project database.")
