@@ -8,5 +8,5 @@
     "vasp_std": "/opt/singularity/3.11.0/bin/singularity run /home/phys/duguex/container/vasp_6.5_oneapi.sif mpirun vasp_std",
     "master": "hh22",
     "speed": 3,
-    "bias": 100
+    "bias": 10000
 }
