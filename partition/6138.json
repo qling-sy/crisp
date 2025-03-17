@@ -2,13 +2,13 @@
     "ncore": 4,
     "nsim": 16,
     "ncpu": 40,
-    "head": "#SBATCH --threads-per-core=1",
-    "env": null,
-    "vasp_gam": "singularity run ~/container/vasp_6.5_oneapi.sif mpirun vasp_gam",
-    "vasp_ncl": "singularity run ~/container/vasp_6.5_oneapi.sif mpirun vasp_ncl",
-    "vasp_std": "singularity run ~/container/vasp_6.5_oneapi.sif mpirun vasp_std",
-	"zfs": "/home/duguex/.conda/envs/zfs/bin/mpirun -np 36 /home/duguex/.conda/envs/zfs/bin/python -O ~/container/zfs/run.py -p CONTCAR -w WAVECAR -k 1 -s 1 -g && rm WAVECAR CHG*;",
+    "vasp": {
+        "zfs": "zfs_6138.sh",
+        "vtst": "vtst_6138.sh",
+        "normal": "zfs_6138.sh"
+    },
+    "query": "-p 6138,6138_test,6138_jj,6138_ql,6138_cat,6138_ck,6138_caf",
     "master": "homelab",
-    "speed": 2.5,
-    "bias": 0
+    "bias": 0,
+    "jobNumLimit": false
 }

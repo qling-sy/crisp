@@ -42,7 +42,7 @@ def showJob(uuid):
             jobInfo = json.load(open(jsonPath))
             print(10 * "=" + " Job Info " + 10 * "=")
             for key, value in jobInfo.items():
-                print(f"{key}: {color.red}{value}{color.reset}")
+                print(f"{key:<15} {color.red}{value}{color.reset}")
             break
 
 
@@ -51,11 +51,10 @@ def removeJob(jsonPath):
     jobName = os.path.basename(jsonPath)
     print(f"Remove job {color.red}{jobName}{color.reset} in {color.red}{jobInfo['submitDir']}{color.reset}?")
     # This will kill the job, remove both remote and local files, and remove the json file
-    if input("Press any key to continue. ") == "a":
-        return
+    input("Press any key to continue. ")
     killJob(jsonPath)
-    os.system(f"rm -r {jobInfo['submitDir']}")
-    os.remove(jsonPath)
+    # os.system(f"rm -r {jobInfo['submitDir']}")
+    # os.remove(jsonPath)
     print("Done.")
 
 
@@ -77,8 +76,7 @@ def moveJob(jsonPath, tarPath):
     print(
         f"Move job {color.red}{jobName}{color.reset} from {color.red}{jobInfo['submitDir']}{color.reset} to {color.red}{fullTarPath}{color.reset}?"
     )
-    if input("Press any key to continue. ") == "a":
-        return
+    input("Press any key to continue. ")
     os.system(f"mv {jobInfo['submitDir']} {fullTarPath}")
     jobInfo["submitDir"] = fullTarPath
     json.dump(jobInfo, open(jsonPath, "w"), indent=4)
@@ -105,24 +103,26 @@ def moveAll(sourcePath, tarPath):
 
 
 def getOutofDateJob():
-    jsonPathList = getJsonPathList(hotPath) + getJsonPathList(donePath)
+    # jsonPathList = getJsonPathList(hotPath) + getJsonPathList(donePath)
+    jsonPathList = getJsonPathList(hotPath)
     submitDir_JsonMapping = {}
     outOfDate = []
     for jsonPath in tqdm(jsonPathList):
         try:
             jobInfo = json.load(open(jsonPath))
-            if jobInfo["submitDir"] in submitDir_JsonMapping:
-                # take the latest job for each submitDir
-                if jobInfo["submitTime"] > submitDir_JsonMapping[jobInfo["submitDir"]]["submitTime"]:
-                    outOfDate.append(submitDir_JsonMapping[jobInfo["submitDir"]]["jsonPath"])
-                    submitDir_JsonMapping[jobInfo["submitDir"]].update({"jsonPath": jsonPath, "submitTime": jobInfo["submitTime"]})
+            if jobInfo["status"] != "KILL":
+                if jobInfo["submitDir"] in submitDir_JsonMapping:
+                    # take the latest job for each submitDir
+                    if jobInfo["submitTime"] > submitDir_JsonMapping[jobInfo["submitDir"]]["submitTime"]:
+                        outOfDate.append(submitDir_JsonMapping[jobInfo["submitDir"]]["jsonPath"])
+                        submitDir_JsonMapping[jobInfo["submitDir"]].update({"jsonPath": jsonPath, "submitTime": jobInfo["submitTime"]})
+                    else:
+                        outOfDate.append(jsonPath)
                 else:
-                    outOfDate.append(jsonPath)
-            else:
-                submitDir_JsonMapping[jobInfo["submitDir"]] = {
-                    "jsonPath": jsonPath,
-                    "submitTime": jobInfo["submitTime"],
-                }
+                    submitDir_JsonMapping[jobInfo["submitDir"]] = {
+                        "jsonPath": jsonPath,
+                        "submitTime": jobInfo["submitTime"],
+                    }
         except Exception as e:
             print(f"Error in {jsonPath}")
             print(e)
@@ -131,14 +131,13 @@ def getOutofDateJob():
     if outOfDate:
         for jsonPath in outOfDate:
             print(f"{color.red}{jsonPath}{color.reset}")
-        print("One job in each directory. Leave the latest one and remove others?")
-        if input("Press any key to continue. ") == "a":
-            return outOfDate
-        else:
-            for jsonPath in tqdm(outOfDate):
-                tqdm.write(f"Removing {jsonPath}")
-                os.remove(jsonPath)
-            return []
+        print("One job in each directory. Leave the latest one and kill others?")
+        input("Press any key to continue. ")
+        for jsonPath in tqdm(outOfDate):
+            # tqdm.write(f"Removing {jsonPath}")
+            killJob(jsonPath)
+            # os.remove(jsonPath)
+        return []
     else:
         return []
 
@@ -296,8 +295,7 @@ def killJob(jsonPath):
         return
 
     print(f"Kill job {color.red}{jobName}{color.reset} in {color.red}{jobInfo['submitDir']}{color.reset}?")
-    if input("Press any key to continue. ") == "a":
-        return
+    input("Press any key to continue. ")
     jobInfo["status"] = "KILL"
     json.dump(jobInfo, open(jsonPath, "w"), indent=4)
     dumpStatus(jobInfo["submitDir"], {"status": jobInfo["status"]})
@@ -332,8 +330,7 @@ def callbackJob(jsonPath):
     print(
         f"Call back job {color.red}{jobName}{color.reset} in {color.red}{jobInfo['submitDir']}{color.reset} from {color.red}{jobInfo['runServerName']}:{jobInfo['runDir']}{color.reset}?"
     )
-    if input("Press any key to continue. ") == "a":
-        return
+    input("Press any key to continue. ")
 
     jobInfo["status"] = "DONE"
     if "large" not in jobInfo["tags"]:
@@ -368,8 +365,7 @@ def rerunJob(jsonPath):
         return
 
     print(f"Rerun job {color.red}{jobName}{color.reset} in {color.red}{jobInfo['submitDir']}{color.reset}?")
-    if input("Press any key to continue. ") == "a":
-        return
+    input("Press any key to continue. ")
 
     jobInfo["status"] = "SUBMIT"
     jobInfo["submitTime"] = time.time()
@@ -416,6 +412,7 @@ def submit(tagDict, submitDir):
         "tags": [],
     }
     
+    # 讲tagDict中的值作为tag列表加入到jobInfo中
     for value in tagDict.values():
         if value:
             if type(value) == list:
@@ -427,13 +424,20 @@ def submit(tagDict, submitDir):
         jobInfo["partition"] = tagDict["partition"]
 
     if not vaspInputCheck(submitDir):
-        print(f"{submitDir} fails to pass vaspInputCheck.")
+        print(f"{submitDir} fails vaspInputCheck.")
         if os.path.exists(f"{submitDir}/POSCAR"):
-            os.system(f"cd {submitDir}; vise vs -t defect -k 0.1")
+            os.system(f"cd {submitDir}; vise vs -t defect -x pbesol --options set_hubbard_u True -k 0.1")
             print("POSAR is found. Try to deploy with vise.")
 
     id = uuid.uuid4()
-    print(f"Job {color.red}{id}{color.reset} in {color.red}{submitDir}{color.reset} is submitted.")
+    # print(f"{'Application:':<15} {color.green}{', '.join(app) if app else 'None'}{color.reset}")
+    # print(f"{'Action:':<15} {color.green}{action}{color.reset}")
+    # print(f"{'Partition:':<15} {color.green}{partition if partition else 'None'}{color.reset}")
+    # print(f"{'Miscellaneous:':<15} {color.green}{', '.join(misc) if misc else 'None'}{color.reset}")
+    # print(f"{'Unknown Tags:':<15} {color.green}{', '.join(unknownTags) if unknownTags else 'None'}{color.reset}")
+    # print(f"Job {color.red}{id}{color.reset} in {color.red}{submitDir}{color.reset} is submitted.")
+    print(f"{'Submit Dir:':<15} {color.red}{submitDir}{color.reset}")
+    print(f"{'Job ID:':<15} {color.red}{id}{color.reset}")
     json.dump(jobInfo, open(f"{hotPath}/{id}.json", "w"), indent=4)
     dumpStatus(jobInfo["submitDir"], {"status": jobInfo["status"]})
 

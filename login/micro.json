@@ -7,14 +7,10 @@
     "totp_secret": null,
     "workdir": "/share/home/ckduan/rc-tmp",
     "slave": [
-        "hh20",
-        "micro",
-        "ckduan2",
-        "hh22"
+        "micro"
     ],
     "resource_manager": "slurm",
     "partitions": [
         "compute"
-    ],
-    "python": "/share/home/ckduan/anaconda3/envs/rc/bin/python"
+    ]
 }

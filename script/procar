@@ -15,8 +15,8 @@ def read_procar(path, kpoint=1, bandN=0, decomposed=False):
     global spd_mode
     global plabel
     global ocp
-    
-    band_pattern = re.compile("band\s+(\d+) # energy\s+([\d\.\-]+) # occ.\s+([\d\.\-]+)")
+
+    band_pattern = re.compile(r"band\s+(\d+) # energy\s+([\d\.\-]+) # occ.\s+([\d\.\-]+)")
     spd_mode = False
     spd_begin = False
     KPOINT = False
@@ -70,7 +70,7 @@ def read_procar(path, kpoint=1, bandN=0, decomposed=False):
                         for s in i.replace("x2-y2", "dx2-y2").split()
                     ]
                     spd_pattern = re.compile(
-                        "\s+".join(["([\d\.]+)" for j in range(len(spd_mode))])
+                        r"\s+".join([r"([\d\.]+)" for j in range(len(spd_mode))])
                     )
                 spd_begin = True
             elif spd_begin:

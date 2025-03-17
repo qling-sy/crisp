@@ -7,18 +7,11 @@
     "totp_secret": null,
     "workdir": "/home/duguex/rc-tmp",
     "slave": [
-        "hh20",
         "micro",
-        "homelab",
-        "ckduan2",
-        "hh22"
+        "homelab"
     ],
     "resource_manager": "slurm",
     "partitions": [
-        "2690v2",
-        "7R12",
-        "7940x",
         "6138"
-    ],
-    "python": "/home/duguex/.conda/envs/pydefect/bin/python"
+    ]
 }
