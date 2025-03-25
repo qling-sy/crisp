@@ -1,0 +1,16 @@
+{
+    "name": "c606",
+    "ip": "114.214.207.135",
+    "username": "c606",
+    "password": "physics606",
+    "port": 9001,
+    "totp_secret": null,
+    "workdir": "/mnt/shared/home/c606/rc-tmp",
+    "slave": [
+        "micro",
+        "homelab"
+    ],
+    "resource_manager": "",
+    "query": "",
+    "partitions": []
+}

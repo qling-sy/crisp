@@ -7,145 +7,38 @@
 from misc import color
 import argparse
 import os
-from action import submit, kill, callback, rerun, chain
-from pymatgen.io.vasp import Incar, Kpoints
+from action import submit, kill, callback, rerun, chain, actionList, appList, partitionList, miscList
+import asyncio
+import logging
 
-# define the tags
-
-actionList = ["submit", "kill", "callback", "rerun", "chain"]
-# optional
-appList = ["vasp"]
-partitionList = [
-    "compute",
-    "6138",
-]
-
-# large: normally, a job will be submitted without copying large files to the compute node.
-# This tag will promise to copy all the files to the compute node.
-miscList = ["large"]
-
-def determine_vasp_executable(incar_file="INCAR", kpoints_file="KPOINTS"):
-    """
-    根据 INCAR 和 KPOINTS 文件内容确定使用的 VASP 可执行文件。
-
-    Args:
-        incar_file (str): INCAR 文件路径，默认为 "INCAR"。
-        kpoints_file (str): KPOINTS 文件路径，默认为 "KPOINTS"。
-
-    Returns:
-        str: 推荐的 VASP 可执行文件名称（vasp_gam、vasp_std 或 vasp_ncl）。
-    """
-
-    if not os.path.exists(incar_file) or not os.path.exists(kpoints_file):
-        raise FileNotFoundError("INCAR or KPOINTS file not found.")
-    
-    # 读取 INCAR 和 KPOINTS 文件
-    incar = Incar.from_file(incar_file)
-    kpoints = Kpoints.from_file(kpoints_file)
-    if incar.get("LNONCOLLINEAR", False) or incar.get("LSORBIT", False):
-        vasp_exec = "ncl"
-    elif kpoints.style.name == "Gamma" and kpoints.kpts == [(1,1,1)] and kpoints.kpts_shift == (0, 0, 0):
-        vasp_exec = "gam"
-    else:
-        vasp_exec = "std"
-    
-    if incar.get("IMAGES", 0) > 0:
-        vasp_type = "vtst"
-    elif incar.get("LDMATRIX", False):
-        vasp_type = "zfs"
-    else:
-        vasp_type = "normal"
-    
-    return vasp_exec, vasp_type
-
-def classifyTags(tags):
-    app = []
-    action = "submit"
-    partition = ""
-    misc = []
-    unknownTags = []
-
-    # if there are duplicate tags for app, partition, and misc, only the last one will be taken
-    # for tag in tags:
-    #     if tag in appList:
-    #         app = tag
-    #     elif tag in actionList:
-    #         action = tag
-    #     elif tag in partitionList:
-    #         partition = tag
-    #     elif tag in miscList:
-    #         misc.append(tag)
-    #     else:
-    #         unknownTags.append(tag)
-    # 遍历所有标签并进行分类
-    for tag in tags:
-        match tag:
-            case _ if tag in appList:
-                app.append(tag)
-            case _ if tag in actionList:
-                action = tag
-            case _ if tag in partitionList:
-                partition = tag
-            case _ if tag in miscList:
-                misc.append(tag)
-            case _:
-                unknownTags.append(tag)
-    
-    if "vasp" in app:
-        try:
-            vasp_exec, vasp_type = determine_vasp_executable()
-            app.append(vasp_exec)
-            app.append(vasp_type)
-        except FileNotFoundError as e:
-            print(e)
-
-    # print the tags
-    print(f"{'Application:':<15} {color.green}{', '.join(app) if app else 'None'}{color.reset}")
-    print(f"{'Action:':<15} {color.green}{action}{color.reset}")
-    print(f"{'Partition:':<15} {color.green}{partition if partition else 'None'}{color.reset}")
-    print(f"{'Miscellaneous:':<15} {color.green}{', '.join(misc) if misc else 'None'}{color.reset}")
-    print(f"{'Unknown Tags:':<15} {color.green}{', '.join(unknownTags) if unknownTags else 'None'}{color.reset}")
-
-    if unknownTags:
-        print(f"Unknown tags {color.red}{', '.join(unknownTags)}{color.reset} are taken as uuid.")
-
-    return {
-        "app": app,
-        "action": action,
-        "partition": partition,
-        "misc": misc,
-        "unknown": unknownTags,
-    }
-
+logging.basicConfig(level=logging.INFO,
+                    format='%(asctime)s %(filename)s[line:%(lineno)d] %(levelname)s %(message)s',
+                    datefmt='%a, %d %b %Y %H:%M:%S')
 
 class CustomHelpFormatter(argparse.HelpFormatter):
     def format_help(self):
         return f"""usage: future [{color.red}submit{color.reset}] [{color.green}partition{color.reset}] [{color.green}misc{color.reset}] {color.green}app{color.reset}
-usage: future {color.green}action{color.reset} [{color.green}uuid{color.reset}]
+        usage: future {color.green}action{color.reset} [{color.green}uuid{color.reset}]
+        An Interactive Interface for CRISP (Computation Resource Integration and Sharing Platform) powered by Dr. Liu and Dr. Xu.
+        arguments:
+        {color.green}action{color.reset}     Specify one of the following actions. If not specified, use {color.red}submit{color.reset} as default.
+        {color.red}submit{color.reset}      (Default) Submit a calculation job.
+        {color.red}kill{color.reset}        Kill a calculation job.
+        {color.red}callback{color.reset}    Copy all result files back from the remote node.
+        {color.red}rerun{color.reset}       Rerun a calculation job.
+        {color.red}chain{color.reset}       Execute jobs in a serial manner according to the order specified in the "{color.yellow}defect in. yaml{color.reset}" file (usually generated by other scripts).
+        {color.green}partition{color.reset}  (Optional) Specify one of the following partitions(queues) to perform the calculation. If not specified, automatically allocate a relatively idle partition.
+        {color.red}compute{color.reset}     microscale
+        {color.red}6138{color.reset}        homelab
+        {color.green}misc{color.reset}       (Optional) Specify the following options.
+        {color.red}large{color.reset}       Copy all the files. If not specified, large files such as WAVECAR/CHGCAR will not be copied.
+        {color.green}app{color.reset}        Specify one of the following applications for calculation. Required only when executing 'submit' action.
+        {color.red}vasp{color.reset}    VASP.
+        {color.green}uuid{color.reset}       (Optional) Specify the uuid of the job to perform the {color.red}kill/callback/rerun/chain{color.reset} action. If not specified, use the job in the current path.
+        Use the command "{color.yellow}now{color.reset}" to see job execution status.
+        """
 
-An Interactive Interface for CRISP (Computation Resource Integration and Sharing Platform) powered by Dr. Liu and Dr. Xu.
-
-arguments:
-{color.green}action{color.reset}     Specify one of the following actions. If not specified, use {color.red}submit{color.reset} as default.
-{color.red}submit{color.reset}      (Default) Submit a calculation job.
-{color.red}kill{color.reset}        Kill a calculation job.
-{color.red}callback{color.reset}    Copy all result files back from the remote node.
-{color.red}rerun{color.reset}       Rerun a calculation job.
-{color.red}chain{color.reset}       Execute jobs in a serial manner according to the order specified in the "{color.yellow}defect in. yaml{color.reset}" file (usually generated by other scripts).
-{color.green}partition{color.reset}  (Optional) Specify one of the following partitions(queues) to perform the calculation. If not specified, automatically allocate a relatively idle partition.
-{color.red}compute{color.reset}     microscale
-{color.red}6138{color.reset}        homelab
-{color.green}misc{color.reset}       (Optional) Specify the following options.
-{color.red}large{color.reset}       Copy all the files. If not specified, large files such as WAVECAR/CHGCAR will not be copied.
-{color.green}app{color.reset}        Specify one of the following applications for calculation. Required only when executing 'submit' action.
-{color.red}vasp{color.reset}    VASP.
-{color.green}uuid{color.reset}       (Optional) Specify the uuid of the job to perform the {color.red}kill/callback/rerun/chain{color.reset} action. If not specified, use the job in the current path.
-
-Use the command "{color.yellow}now{color.reset}" to see job execution status.
-"""
-
-
-def main():
+async def main():
     # check first
     pwd = os.getcwd()
     # parser = argparse.ArgumentParser(
@@ -166,7 +59,7 @@ def main():
 
     args = parser.parse_args()
     tags = args.tags
-    tagDict = classifyTags(tags)
+    # tagDict = classifyTags(tags, pwd)
     nameFuncMapping = {
         "submit": submit,
         "kill": kill,
@@ -174,8 +67,16 @@ def main():
         "rerun": rerun,
         "chain": chain,
     }
-    nameFuncMapping[tagDict["action"]](tagDict, pwd)
-
+    for action in nameFuncMapping:
+        if action in tags:
+            break
+    else:
+        action = "submit"
+    # nameFuncMapping[tagDict["action"]](tagDict, pwd)
+    if action == "chain":
+        await nameFuncMapping[action](tags, pwd)
+    else:
+        nameFuncMapping[action](tags, pwd)
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())

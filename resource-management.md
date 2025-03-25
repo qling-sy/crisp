@@ -177,6 +177,8 @@ conda install anaconda::pip
 pip install paramiko
 *conda install anaconda::paramiko*
 
+conda install conda-forge::pyotp; conda install anaconda::pip; pip install paramiko
+
 import pandas as pd
 from pymatgen.io.vasp import Incar
 

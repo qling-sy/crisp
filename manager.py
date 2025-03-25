@@ -11,6 +11,13 @@ import random
 
 import pandas as pd
 from pymatgen.io.vasp import Incar
+import logging
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+)
 
 rootDir = "D:/github/crisp/"
 partitionPath = rootDir + "partition"
@@ -27,6 +34,7 @@ statusMapping = {
 
 # partition name that have job limit
 err_white_list = ["rm:", "dos2unix:", "ls:", "mkdir:", "md5sum:", "sbatch: error:", "No unfinished job found"]
+
 
 # better display output of interactive command
 def reform_ANSI(ansi):
@@ -59,14 +67,15 @@ def getResponseInteractive(shellInteractive, command):
     return response
 
 
-def echoStyle(head, string):
-    return f"[{head}] {string}"
+def echoStyle(serverName, message):
+    return f"[{serverName}] {message}"
 
+def info(message):
+    logging.info(message)
 
-def warning(string):
-    print(string)
+def warning(message):
+    logging.warning(message)
 
-# %%
 def try3TimesWrapper(func):
     def wrapper(*args, **kwargs):
         while True:
@@ -79,29 +88,29 @@ def try3TimesWrapper(func):
         return _return
     return wrapper
 
-# wrapper print function name and parameters
-def printWrapper(func):
-    def wrapper(*args, **kwargs):
-        print(f"Function: {func.__name__}({args}, {kwargs})")
-        return func(*args, **kwargs)
-    return wrapper
-
-# %%
 class server:
     # with python env mp_api pymatgen numpy pandas
     def __init__(self, jsonPath):
-        nodeInfoAsDict = json.load(open(jsonPath))
-        self.serverName = nodeInfoAsDict.get("nickname")
-        self.host = nodeInfoAsDict.get("host")
-        self.username = nodeInfoAsDict.get("username")
-        self.password = nodeInfoAsDict.get("password")
-        self.port = nodeInfoAsDict.get("port", 22)
-        self.totp_secret = nodeInfoAsDict.get("totp_secret")
-        self.workdir = nodeInfoAsDict.get("workdir", "~/rc-tmp")
-        self.resource_manager = nodeInfoAsDict.get("resource_manager", None)
-        self.partitions = nodeInfoAsDict.get("partitions", [])
-        self.slave = nodeInfoAsDict.get("slave", [])
+        # nodeInfoAsDict = json.load(open(jsonPath))
+        # self.hostInfo['name'] = nodeInfoAsDict.get("nickname")
+        # self.hostInfo['ip'] = nodeInfoAsDict.get("host")
+        # self.hostInfo['username'] = nodeInfoAsDict.get("username")
+        # self.hostInfo['password'] = nodeInfoAsDict.get("password")
+        # self.hostInfo['port'] = nodeInfoAsDict.get("port", 22)
+        # self.hostInfo['totp_secret'] = nodeInfoAsDict.get("totp_secret")
+        # self.hostInfo['workdir'] = nodeInfoAsDict.get("workdir", "~/rc-tmp")
+        # self.hostInfo['resource_manager'] = nodeInfoAsDict.get("resource_manager", None)
+        # self.hostInfo['partitions'] = nodeInfoAsDict.get("partitions", [])
+        # self.hostInfo['slave'] = nodeInfoAsDict.get("slave", [])
+        self.hostInfo = json.load(open(jsonPath))
         # self.python = nodeInfoAsDict.get("python")
+
+        info(
+            echoStyle(
+                self.hostInfo['name'],
+                f"Successfully load hostInfo from {jsonPath}:\n{self.hostInfo}",
+            )
+        )
 
         # load all partition info
         self.partitionInfo = {}
@@ -110,12 +119,18 @@ class server:
                 continue
             partitionName = os.path.basename(jsonPath).split(".")[0]
             self.partitionInfo[partitionName] = json.load(open(f"{partitionPath}/{jsonPath}"))
-
+        
+        info(
+            echoStyle(
+                self.hostInfo['name'],
+                f"Successfully load partitionInfo from {partitionPath}:\n{self.partitionInfo}",
+            ))
+     
     def __str__(self):
-        return self.serverName
+        return self.hostInfo['name']
 
     def __repr__(self):
-        return self.serverName
+        return self.hostInfo['name']
 
     def isActive(self):
         return (
@@ -133,16 +148,21 @@ class server:
                 self.client = SSHClient_auth_interactive()
                 self.client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
                 self.client.connect(
-                    self.host,
-                    port=self.port,
-                    username=self.username,
-                    password=self.password,
-                    otp=(None if self.totp_secret == None else self.totpNow()),
+                    self.hostInfo['ip'],
+                    port=self.hostInfo['port'],
+                    username=self.hostInfo['username'],
+                    password=self.hostInfo['password'],
+                    otp=(None if self.hostInfo['totp_secret'] == None else self.totpNow()),
                 )
                 is_login = True
 
             except Exception as e:
-                pass
+                warning(
+                    echoStyle(
+                        self.hostInfo['name'],
+                        f"Log in failed:\n{e}",
+                    )
+                )
         return is_login
 
     def pushFile(self, file, path):
@@ -153,30 +173,35 @@ class server:
             sftp.put(file, f"{path}/{os.path.basename(file)}")
             is_push = True
         except Exception as e:
-            pass
+            warning(
+                echoStyle(
+                    self.hostInfo['name'],
+                    f"Push {file} failed:\n{e}",
+                )
+            )
         sftp.close()
         return is_push
 
     def syncScript(self):
         # make sure the workdir exists
-        self.getCommandResponse(f"mkdir -p {self.workdir}")
-        self.getCommandResponse(f"mkdir -p {self.workdir}/jobs")
+        self.getCommandResponse(f"mkdir -p {self.hostInfo['workdir']}")
+        self.getCommandResponse(f"mkdir -p {self.hostInfo['workdir']}/jobs")
         # make sure the done directory exists
-        self.getCommandResponse(f"mkdir -p {self.workdir}/jobs/done")
+        self.getCommandResponse(f"mkdir -p {self.hostInfo['workdir']}/jobs/done")
         # copy scripts to workdir
         for path in os.listdir(scriptPath):
             if os.path.isdir(f"{scriptPath}/{path}"):
                 continue
-            self.pushFile(f"{scriptPath}/{path}", self.workdir)
-            self.getCommandResponse(f"dos2unix {self.workdir}/{path}")
-            self.getCommandResponse(f"chmod +x {self.workdir}/{path}")
+            self.pushFile(f"{scriptPath}/{path}", self.hostInfo['workdir'])
+            self.getCommandResponse(f"dos2unix {self.hostInfo['workdir']}/{path}")
+            self.getCommandResponse(f"chmod +x {self.hostInfo['workdir']}/{path}")
         # add workdir to PATH
         self.getCommandResponse(
-            f"grep {self.workdir} ~/.bashrc || echo 'export PATH=$PATH:{self.workdir}' >> ~/.bashrc"
+            f"grep {self.hostInfo['workdir']} ~/.bashrc || echo 'export PATH=$PATH:{self.hostInfo['workdir']}' >> ~/.bashrc"
         )
 
     def totpNow(self):
-        return pyotp.TOTP(self.totp_secret).now()
+        return pyotp.TOTP(self.hostInfo['totp_secret']).now()
 
     @try3TimesWrapper
     def getCommandResponse(self, command):
@@ -188,105 +213,19 @@ class server:
             if stderr != "" and not any([err in stderr for err in err_white_list]):
                 warning(
                     echoStyle(
-                        self.serverName,
-                        f"COMMAND: {command}\nERROR:\n{stderr}",
+                        self.hostInfo['name'],
+                        f"{command} failed:\n{stderr}",
                     )
                 )
             return stdout, stderr
         except Exception as e:
-            # warning(
-            #     echoStyle(
-            #         self.serverName,
-            #         f"Failed to execute\n{command} and got\n{e}",
-            #     )
-            # )
-            return False
-
-    def getPartitionBusynessAsDict(self):
-        # 0 is available, the larger the busier
-        partitionStatusAsDict = {}
-        for partition in self.partitions:
-            NR = float(
-                self.getCommandResponse(
-                    f"squeue {self.partitionInfo[partition]['query']} -t RUNNING | wc -l")[0]
-            )
-            NP = float(
-                self.getCommandResponse(
-                    f"squeue {self.partitionInfo[partition]['query']} -t PENDING | wc -l")[0]
-            )
-
-            # TODO: NP need to add jobs in status SUBMIT SUBMITTED
-
-            if self.resource_manager == "slurm":
-                NR -= 1
-                NP -= 1
-
-            NR += 0.3
-            print(NR, NP)
-            busy = NP / NR
-            partitionStatusAsDict[partition] = busy
-
-        return partitionStatusAsDict
-    
-    def getPartitionStatusGlobal(self, serverDict):
-        partitionStatusGlobal = []
-        jobStatusFromJson = self.getJobStatusGlobally(serverDict)
-        for serverName in serverDict:
-            server_obj = serverDict[serverName]
-            partitionStatus = server_obj.getPartitionBusynessAsDict()
-            for partition in partitionStatus:
-                if partition in jobStatusFromJson and self.partitionInfo[partition]["jobNumLimit"]:
-                    busy = jobStatusFromJson[partition]
-                else:
-                    busy = partitionStatus[partition]
-                busy += self.partitionInfo[partition]["bias"]
-                partitionStatusGlobal.append(
-                    {"severName": serverName, "partition": partition, "busy": busy}
+            warning(
+                echoStyle(
+                    self.hostInfo['name'],
+                    f"Bizarre! Run {command} failed:\n{e}",
                 )
-        df = pd.DataFrame(partitionStatusGlobal)
-        # sort by busy
-        df.sort_values(by="busy", inplace=True)
-        print(df)
-        try:
-            df.to_csv("partitionStatus.csv", index=False)
-        except:
-            pass
-        return df
-    
-
-    def getRecommendClusterAndPartition(self, serverDict, jobInfo):
-        # 获取队列繁忙程度
-        if random.random() < 1 or not os.path.exists("partitionStatus.csv"):
-            df = self.getPartitionStatusGlobal(serverDict)
-        else:
-            print("read partitionStatus.csv")
-            df = pd.read_csv("partitionStatus.csv")
-        # partitionStatusGlobal.sort(key=lambda x: x[2])
-        # dump the partition status to workdir
-        # self.saveJson(f"{self.workdir}/partitionStatus.json", partitionStatusGlobal)
-
-        # return the serverName and partition for the least busy partition and serverName in self.slave
-        # 而且该队列有响应的应用程序
-        if "zfs" in jobInfo["tags"]:
-            vasp_type = "zfs"
-        elif "vtst" in jobInfo["tags"]:
-            vasp_type = "vtst"
-        else:
-            vasp_type = "normal"
-        
-        for i in range(len(df)):
-            if (df.iloc[i]["severName"] in self.slave and 
-            df.iloc[i]["partition"] in self.partitionInfo and 
-            "vasp" in self.partitionInfo[df.iloc[i]["partition"]] and 
-            vasp_type in self.partitionInfo[df.iloc[i]["partition"]]["vasp"]):
-                serverName = df.iloc[i]["severName"]
-                partition = df.iloc[i]["partition"]
-                break
-        else:
-            raise Exception("No partition support the job")
-
-        return serverName, partition
-        # return partitionStatusGlobal
+            )
+            return False
 
     def interactiveAuthorizeForRemoteCommand(self, runServer, command):
         self.login()
@@ -298,171 +237,304 @@ class server:
 
         for _ in range(2):
             if "Password" in response or "password" in response:
-                response = getResponseInteractive(shellInteractive, runServer.password + "\n")
+                response = getResponseInteractive(shellInteractive, runServer.hostInfo['password'] + "\n")
             elif "Verification code" in response or "verification code" in response:
                 response = getResponseInteractive(shellInteractive, runServer.totpNow() + "\n")
         shellInteractive.close()
 
-    def getMd5sumAsDict(self, path):
-        _path, _file = path.rsplit("/", 1)
-        stdout, stderr = self.getCommandResponse(f"cd '{_path}'; md5sum {_file}")
-        md5sumAsDict = {}
-        if stdout != "":
-            for line in stdout.strip().split("\n"):
-                md5sum, fileName = line.split()
-                md5sumAsDict[fileName] = md5sum
+    # def getMd5sumAsDict(self, path):
+    #     _path, _file = path.rsplit("/", 1)
+    #     stdout, stderr = self.getCommandResponse(f"cd '{_path}'; md5sum {_file}")
+    #     md5sumAsDict = {}
+    #     if stdout != "":
+    #         for line in stdout.strip().split("\n"):
+    #             md5sum, fileName = line.split()
+    #             md5sumAsDict[fileName] = md5sum
 
-        if stderr != "":
-            for line in stderr.strip().split("\n"):
-                _, fileName, _ = line.split(": ")
-                md5sumAsDict[fileName] = None
-        return md5sumAsDict
+    #     if stderr != "":
+    #         for line in stderr.strip().split("\n"):
+    #             _, fileName, _ = line.split(": ")
+    #             md5sumAsDict[fileName] = None
+    #     return md5sumAsDict
 
-    # @printWrapper
-    def scp(self, srcPath, tarServer, tarPath):
-        if self.serverName == tarServer.serverName:
+    # def scp(self, srcPath, tarServer, tarPath):
+    #     if self.hostInfo['name'] == tarServer.hostInfo['name']:
+    #         return True
+
+    #     # split the path and file by the last "/"
+    #     srcPath, srcFile = srcPath.rsplit("/", 1)
+
+    #     # if srcPath or tarPath not exist, success is False
+    #     if (
+    #         self.getCommandResponse(f'ls "{srcPath}"')[1] != ""
+    #         or tarServer.getCommandResponse(f'ls "{tarPath}"')[1] != ""
+    #     ):
+    #         return False
+
+    #     # srcMd5sumAsDict = self.getMd5sumAsDict(f"{srcPath}/{srcFile}")
+    #     # tarMd5sumAsDict = tarServer.getMd5sumAsDict(f"{tarPath}/{srcFile}")
+
+    #     srcFileNotFound = []
+    #     tarFileNotMatch = []
+    #     for srcFile in srcMd5sumAsDict:
+    #         if srcMd5sumAsDict[srcFile] == None:
+    #             srcFileNotFound.append(srcFile)
+    #         elif (
+    #             srcFile not in tarMd5sumAsDict
+    #             or srcMd5sumAsDict[srcFile] != tarMd5sumAsDict[srcFile]
+    #         ):
+    #             tarFileNotMatch.append(srcFile)
+
+    #     try:
+    #         for i in range(3):
+    #             if tarFileNotMatch == []:
+    #                 break
+    #             copyFileAsStr = (
+    #                 f"{{{','.join(tarFileNotMatch)}}}"
+    #                 if len(tarFileNotMatch) > 1
+    #                 else tarFileNotMatch[0]
+    #             )
+    #             # update the md5sum of the file that is not match
+    #             # srcMd5sumAsDict = self.getMd5sumAsDict(f"{srcPath}/{copyFileAsStr}")
+    #             scpCommand = f"scp -P {tarServer.hostInfo['port']} {srcPath}/{copyFileAsStr} {tarServer.hostInfo['username']}@{tarServer.hostInfo['ip']}:'{tarPath}'"
+    #             scpCommand = scpCommand.replace("(", r"\(").replace(")", r"\)")
+    #             self.interactiveAuthorizeForRemoteCommand(tarServer, scpCommand)
+    #             # tarMd5sumAsDict = tarServer.getMd5sumAsDict(f"{tarPath}/{copyFileAsStr}")
+    #             tarFileNotMatch = [
+    #                 i for i in tarFileNotMatch if srcMd5sumAsDict[i] != tarMd5sumAsDict[i]
+    #             ]
+    #         success = True
+    #     except Exception as e:
+    #         warning(
+    #             echoStyle(
+    #                 self.hostInfo['name'],
+    #                 f"SCP FAIL {tarServer.hostInfo['name']}:{tarPath}\n{e}",
+    #             )
+    #         )
+    #         success = False
+    #     return success
+
+    def rsync(self, srcPath, tarServer, tarPath, limited=True):
+        if self.hostInfo['name'] == tarServer.hostInfo['name']:
             return True
 
-        # split the path and file by the last "/"
-        srcPath, srcFile = srcPath.rsplit("/", 1)
-
-        # if srcPath or tarPath not exist, scpSuccess is False
+        srcDir = srcPath.rsplit("/", 1)[0]
         if (
-            self.getCommandResponse(f'ls "{srcPath}"')[1] != ""
+            self.getCommandResponse(f'ls "{srcDir}"')[1] != ""
             or tarServer.getCommandResponse(f'ls "{tarPath}"')[1] != ""
         ):
             return False
-
-        srcMd5sumAsDict = self.getMd5sumAsDict(f"{srcPath}/{srcFile}")
-        tarMd5sumAsDict = tarServer.getMd5sumAsDict(f"{tarPath}/{srcFile}")
-
-        srcFileNotFound = []
-        tarFileNotMatch = []
-        for srcFile in srcMd5sumAsDict:
-            if srcMd5sumAsDict[srcFile] == None:
-                srcFileNotFound.append(srcFile)
-            elif (
-                srcFile not in tarMd5sumAsDict
-                or srcMd5sumAsDict[srcFile] != tarMd5sumAsDict[srcFile]
-            ):
-                tarFileNotMatch.append(srcFile)
+            
+        port = tarServer.hostInfo['port']
+        username = tarServer.hostInfo['username']
+        ip = tarServer.hostInfo['ip']
+        command = f"rsync {'--max-size=100m' if limited else ''} -auvz -e 'ssh -p {port}' {srcPath} {username}@{ip}:{tarPath}"
+        command = command.replace("(", r"\(").replace(")", r"\)").replace("[", r"\[").replace("]", r"\]")
+        info(
+            echoStyle(
+                self.hostInfo['name'],
+                command
+            )
+        )
 
         try:
-            for i in range(3):
-                if tarFileNotMatch == []:
-                    break
-                copyFileAsStr = (
-                    f"{{{','.join(tarFileNotMatch)}}}"
-                    if len(tarFileNotMatch) > 1
-                    else tarFileNotMatch[0]
-                )
-                # update the md5sum of the file that is not match
-                srcMd5sumAsDict = self.getMd5sumAsDict(f"{srcPath}/{copyFileAsStr}")
-                scpCommand = f"scp -P {tarServer.port} {srcPath}/{copyFileAsStr} {tarServer.username}@{tarServer.host}:'{tarPath}'"
-                scpCommand = scpCommand.replace("(", r"\(").replace(")", r"\)")
-                # if i > 0:
-                #     print(echoStyle(self.serverName, scpCommand))
-                self.interactiveAuthorizeForRemoteCommand(tarServer, scpCommand)
-                tarMd5sumAsDict = tarServer.getMd5sumAsDict(f"{tarPath}/{copyFileAsStr}")
-                tarFileNotMatch = [
-                    i for i in tarFileNotMatch if srcMd5sumAsDict[i] != tarMd5sumAsDict[i]
-                ]
-            scpSuccess = True
+            self.interactiveAuthorizeForRemoteCommand(tarServer, command)
+            success = True
         except Exception as e:
             warning(
                 echoStyle(
-                    self.serverName,
-                    f"SCP FAIL {tarServer.serverName}:{tarPath}\n{e}",
+                    self.hostInfo['name'],
+                    f"rsync {tarServer.hostInfo['name']}:{tarPath} failed:\n{e}",
                 )
             )
-            scpSuccess = False
-        return scpSuccess
-
-    def updateJobStatus(self):
-        jobStatusAsDict = {}
-        if self.resource_manager:
-            lines = (
-                self.getCommandResponse(
-                    f"{'squeue' if self.resource_manager == 'slurm' else 'bjobs'} -u {self.username}"
-                )[0]
-                .strip()
-                .split("\n")
-            )
-
-            if self.resource_manager == "slurm":
-                # JOBID PARTITION     NAME     USER ST       TIME  NODES NODELIST(REASON)
-                # 109039   compute  PBE_2Mn    bcpan PD       0:00      3 (QOSMaxCpuPerUserLimit)
-                # 104438   compute      MOF     xjwu  R 7-11:29:00      1 c23
-                # 109038   compute  PBE_2Mn    bcpan  R      32:31      3 c[03-05]
-                for line in lines[1:]:
-                    parts = line.split()
-                    jobID = parts[0]
-                    status = parts[4]
-                    # partition = parts[1]
-                    status = statusMapping.get(status, status)
-                    jobStatusAsDict[jobID] = status
-
-            elif self.resource_manager == "lsf":
-                # JOBID    USER    STAT  QUEUE      FROM_HOST   EXEC_HOST   JOB_NAME   SUBMIT_TIME
-                # 5538103  ckduan2 UNKWN smallib    tc4600v3    24*node37   * vasp_gam May  3 02:04
-                # 5538106  ckduan2 RUN   smallib    tc4600v3    24*node274  * vasp_gam May  3 02:11
-                # 5538105  ckduan2 PEND  smallopa   tc4600v3                * vasp_gam May  3 02:09
-                for line in lines[1:]:
-                    parts = line.split()
-                    if len(parts) < 3:
-                        continue
-                    jobID = parts[0]
-                    status = parts[2]
-                    # partition = parts[3]
-                    status = statusMapping.get(status, status)
-                    jobStatusAsDict[jobID] = status
-        return jobStatusAsDict
-
-    def updateJobStatusGlobally(self, serverDict):
-        _partitionStatus = {}
-        for serverName in serverDict:
-            server_obj = serverDict[serverName]
-            _partitionStatus[serverName] = server_obj.updateJobStatus()
-        return _partitionStatus
-
-    def getHotJobList(self):
-        stdout, stderr = self.getCommandResponse(f"ls {self.workdir}/jobs")
-        return [i for i in stdout.split() if i.endswith(".json")]
+            success = False
+        return success
 
     def getJson(self, path):
         stdout, stderr = self.getCommandResponse(f"cat '{path}'")
         if stderr != "":
             return {}
         return json.loads(stdout)
-
-    # @printWrapper
-    def getHotJobAsDict(self, jobName):
-        return self.getJson(f"{self.workdir}/jobs/{jobName}")
-
+    
     def saveJson(self, path, data):
         self.getCommandResponse(f"echo '{json.dumps(data, indent=4)}' > '{path}'")
 
+    def getHotJobList(self):
+        stdout, stderr = self.getCommandResponse(f"ls {self.hostInfo['workdir']}/jobs")
+        return [i for i in stdout.split() if i.endswith(".json")]
+
+    def getHotJobAsDict(self, jobName):
+        return self.getJson(f"{self.hostInfo['workdir']}/jobs/{jobName}")
+
     def saveHotJobAsJson(self, JobInfo, jobName):
-        self.saveJson(f"{self.workdir}/jobs/{jobName}", JobInfo)
+        self.saveJson(f"{self.hostInfo['workdir']}/jobs/{jobName}", JobInfo)
+
+    def getJobStatusFromQueue(self):
+        if not self.hostInfo['resource_manager']:
+            return []
+        else:
+            jobStatus = []
+            lines = self.getCommandResponse(self.hostInfo['query'])[0].strip().split("\n")[1:]
+            if self.hostInfo['resource_manager'] == "slurm":
+                # JOBID PARTITION     NAME     USER ST       TIME  NODES NODELIST(REASON)
+                # 109039   compute  PBE_2Mn    bcpan PD       0:00      3 (QOSMaxCpuPerUserLimit)
+                # 104438   compute      MOF     xjwu  R 7-11:29:00      1 c23
+                # 109038   compute  PBE_2Mn    bcpan  R      32:31      3 c[03-05]
+                for line in lines:
+                    parts = line.split()
+                    jobID = parts[0]
+                    status = parts[4]
+                    partition = parts[1]
+                    status = statusMapping.get(status, status)
+                    jobStatus.append(
+                        {
+                            "jobID": jobID,
+                            "status": status,
+                            "partition": partition,
+                        }
+                    )
+
+            elif self.hostInfo['resource_manager'] == "lsf":
+                # JOBID    USER    STAT  QUEUE      FROM_HOST   EXEC_HOST   JOB_NAME   SUBMIT_TIME
+                # 5538103  ckduan2 UNKWN smallib    tc4600v3    24*node37   * vasp_gam May  3 02:04
+                # 5538106  ckduan2 RUN   smallib    tc4600v3    24*node274  * vasp_gam May  3 02:11
+                # 5538105  ckduan2 PEND  smallopa   tc4600v3                * vasp_gam May  3 02:09
+                for line in lines:
+                    parts = line.split()
+                    if len(parts) < 3:
+                        continue
+                    jobID = parts[0]
+                    status = parts[2]
+                    partition = parts[3]
+                    status = statusMapping.get(status, status)
+                    jobStatus.append(
+                        {
+                            "jobID": jobID,
+                            "status": status,
+                            "partition": partition,
+                        }
+                    )
+        return jobStatus
+    
+    def getJobStatusFromJson(self):
+        hotJobList = self.getHotJobList()
+        jobStatus = []
+        for jobName in hotJobList:
+            jobInfo = self.getHotJobAsDict(jobName)
+            jobStatus.append(jobInfo)
+        return jobStatus
+
+    def getJobStatusFromQueueGlobally(self, serverDict):
+        jobStatusGlobally = []
+        for serverName in serverDict:
+            server_obj = serverDict[serverName]
+            jobStatusGlobally += server_obj.getJobStatusFromQueue()
+        return jobStatusGlobally
+
+    def getJobStatusFromJsonGlobally(self, serverDict):
+        jobStatusGlobally = []
+        for serverName in serverDict:
+            server_obj = serverDict[serverName]
+            jobStatusGlobally += server_obj.getJobStatusFromJson()
+        return jobStatusGlobally
+    
+    def getPartitionStatusGlobal(self, serverDict):
+        # jobStatusFromJson = {(job["jobID"], job["partition"]): job["status"] for job in self.getJobStatusFromJsonGlobally(serverDict)}
+        jobStatusFromJson = {}
+        for job in self.getJobStatusFromJsonGlobally(serverDict):
+            partition = job.get("partition", None)
+            if partition == None:
+                continue
+            jobID = job.get("jobID", uuid.uuid4())
+            jobStatusFromJson[(jobID, partition)] = job["status"]
+
+        jobStatusFromQueue = {(job["jobID"], job["partition"]): job["status"] for job in self.getJobStatusFromQueueGlobally(serverDict)}
+        jobStatusFromJson.update(jobStatusFromQueue)
+        info(jobStatusFromJson)
+        partitionStatusCount = {}
+        for job in jobStatusFromJson:
+            jobID, partition = job
+            if partition not in partitionStatusCount:
+                partitionStatusCount[partition] = {}
+            if jobStatusFromJson[job] not in partitionStatusCount[partition]:
+                partitionStatusCount[partition][jobStatusFromJson[job]] = 0
+            partitionStatusCount[partition][jobStatusFromJson[job]] += 1
+        
+        partitionStatusGlobal = []
+        for partition in self.partitionInfo:
+            if partition not in partitionStatusCount:
+                busy = 0
+            else:
+                NR = partitionStatusCount[partition].get("RUN", 0)
+                NP = partitionStatusCount[partition].get("PEND", 0)
+                NS = partitionStatusCount[partition].get("SUBMIT", 0)
+                NS2 = partitionStatusCount[partition].get("SUBMITTED", 0)
+                busy = (NP + NS + NS2) / (NR + 0.3)
+
+            busy += self.partitionInfo[partition]["bias"]
+            partitionStatusGlobal.append(
+                {"severName": self.partitionInfo[partition]["host"], "partition": partition, "busy": busy}
+            )
+        df = pd.DataFrame(partitionStatusGlobal)
+        
+        # sort by busy
+        df.sort_values(by="busy", inplace=True)
+        info(df)
+
+        return df
+    
+    def getRecommendClusterAndPartition(self, serverDict, jobInfo):
+        # 获取队列繁忙程度
+        
+        df = self.getPartitionStatusGlobal(serverDict)
+
+        # 而且该队列有响应的应用程序
+        if "zfs" in jobInfo["tags"]:
+            vasp_type = "zfs"
+        elif "vtst" in jobInfo["tags"]:
+            vasp_type = "vtst"
+        else:
+            vasp_type = "normal"
+        
+        for i in range(len(df)):
+            # 有提交权限 有队列 有可执行文件
+            if (df.iloc[i]["severName"] in self.hostInfo['slave'] and 
+            df.iloc[i]["partition"] in self.partitionInfo and 
+            "vasp" in self.partitionInfo[df.iloc[i]["partition"]] and 
+            vasp_type in self.partitionInfo[df.iloc[i]["partition"]]["vasp"]):
+                serverName = df.iloc[i]["severName"]
+                partition = df.iloc[i]["partition"]
+                break
+        else:
+            warning(
+                echoStyle(
+                    self.hostInfo['name'],
+                    f"Cannot found a suitable partition for {jobInfo}",
+                )
+            )
+            serverName = None
+            partition = None
+
+        return serverName, partition
 
     def runAppRemote(self, jobInfo, serverDict):
         runServer = serverDict[jobInfo["runServerName"]]
-        if self.serverName != jobInfo["runServerName"]:
+        if self.hostInfo['name'] != jobInfo["runServerName"]:
             runServer.getCommandResponse(f"mkdir {jobInfo['runDir']}")
             # 不同计算任务的需要进行传输的文件
-            if "large" in jobInfo["tags"]:
-                copyWhat = "*"
-            elif "vasp" in jobInfo["app"]:
-                copyWhat = "{INCAR,POSCAR,POTCAR,KPOINTS}"
-            else:
-                copyWhat = "*"
-            scpSuccess = self.scp(
-                f"{jobInfo['submitDir']}/{copyWhat}", runServer, f"{jobInfo['runDir']}"
+            # if "large" in jobInfo["tags"]:
+            #     copyWhat = "*"
+            # elif "vasp" in jobInfo["app"]:
+            #     copyWhat = "{INCAR,POSCAR,POTCAR,KPOINTS}"
+            # else:
+            #     copyWhat = "*"
+            success = self.rsync(
+                f"{jobInfo['submitDir']}/*", runServer, f"{jobInfo['runDir']}", limited=("large" not in jobInfo["tags"])
             )
         else:
-            scpSuccess = True
+            success = True
 
-        if scpSuccess:
+        if success:
             runServer.runAppLocal(jobInfo)
 
     def runAppLocal(self, jobInfo):
@@ -471,11 +543,11 @@ class server:
             f"cd '{jobInfo['runDir']}'; rm *.log; echo '{self.generateSubmittion(jobInfo)}' > autogen.sh"
         )
         stdout, stderr = self.getCommandResponse(
-            f"cd '{jobInfo['runDir']}';{'sbatch autogen.sh' if self.resource_manager == 'slurm' else 'bsub < autogen.sh'}"
+            f"cd '{jobInfo['runDir']}';{'sbatch autogen.sh' if self.hostInfo['resource_manager'] == 'slurm' else 'bsub < autogen.sh'}"
         )
         if stderr == "" and stdout != "":
             jobID = (
-                stdout.split()[-1] if self.resource_manager == "slurm" else stdout.split()[1][1:-1]
+                stdout.split()[-1] if self.hostInfo['resource_manager'] == "slurm" else stdout.split()[1][1:-1]
             )
             # Successfully submit
             if jobID.isdigit():
@@ -487,7 +559,7 @@ class server:
             else:
                 warning(
                     echoStyle(
-                        self.serverName,
+                        self.hostInfo['name'],
                         f"SUBMIT FAIL {jobInfo['runDir']}\n{stdout}",
                     )
                 )
@@ -495,7 +567,7 @@ class server:
         elif not any([err in stderr for err in err_white_list]):
             warning(
                 echoStyle(
-                    self.serverName,
+                    self.hostInfo['name'],
                     f"SUBMIT FAIL {jobInfo['runDir']}\n{stderr}",
                 )
             )
@@ -516,8 +588,7 @@ class server:
             vasp_exec = "vasp_std"
         
         script_path = self.partitionInfo[jobInfo["partition"]].get("vasp").get(vasp_type)
-        f"./script/{script_path}"
-        script = open(f"./script/{script_path}", "r").read().replace("$vasp_exe", vasp_exec)
+        script = open(f"{scriptPath}/{script_path}", "r").read().replace("$vasp_exe", vasp_exec)
         # app = self.partitionInfo[jobInfo["partition"]].get(jobInfo["app"])
 
         if "vasp" in jobInfo["app"]:
@@ -535,151 +606,125 @@ class server:
             )
         return script
 
-    def dealJob(self, jobName, jobStatusFromQueue, serverDict):
-        jobInfo = self.getHotJobAsDict(jobName)
-        if "runServerName" in jobInfo and jobInfo["runServerName"] not in serverDict:
-            warning(
-                echoStyle(
-                    self.serverName,
-                    f"Failed to find {jobInfo['runServerName']} in hot server list",
-                )
-            )
-            return
 
-        elif jobInfo["status"] == "SUBMIT":
-            # if submission is failed, 'runDir' does exist in jobInfo for with "SUBMIT" status
-            # therefore, 'runDir' is used to determine whether the job is submitted or not
-            if "runDir" not in jobInfo:
-                # for job are assigned to specific server already
-                if "partition" in jobInfo and jobInfo["partition"] in self.partitionInfo:
-                    jobInfo["runServerName"] = self.partitionInfo[jobInfo["partition"]]["master"]
-                else:
+    def updateJob(self, serverDict):
+        # update job status
+        hotJobList = self.getHotJobList()
+        for jobName in hotJobList:
+            jobInfo = self.getHotJobAsDict(jobName)
+            # 如果有机器中途出现问题，跳过
+            if "runServerName" in jobInfo and jobInfo["runServerName"] not in serverDict:
+                warning(
+                    echoStyle(
+                        self.hostInfo['name'],
+                        f"Sever {jobInfo['runServerName']} not in active server list [{','.join(serverDict.keys())}]",
+                    )
+                )
+                continue
+
+            elif jobInfo["status"] == "SUBMIT":
+                # if submission is failed, 'runDir' does exist in jobInfo for with "SUBMIT" status
+                # therefore, 'runDir' is used to determine whether the job is submitted or not
+                if "runDir" not in jobInfo:
+                    # for job are assigned to specific server already
+                    # if "partition" in jobInfo and jobInfo["partition"] in self.partitionInfo and self.partitionInfo[jobInfo["partition"]]["host"] in serverDict:
+                    #         jobInfo["runServerName"] = self.partitionInfo[jobInfo["partition"]]["host"]
+                    # else:
                     jobInfo["runServerName"], jobInfo["partition"] = (
                         self.getRecommendClusterAndPartition(serverDict, jobInfo)
                     )
+
+                    if jobInfo["runServerName"] == None:
+                        continue
+                    
+                    runServer = serverDict[jobInfo["runServerName"]]
+                    
+                    jobInfo["runDir"] = (
+                        jobInfo["submitDir"]
+                        if jobInfo["runServerName"] == self.hostInfo['name']
+                        else f"{runServer.hostInfo['workdir']}/{uuid.uuid4()}"
+                    )
+
+                self.runAppRemote(jobInfo, serverDict)
+
+            elif jobInfo["status"] == "KILL":
+                if "jobID" in jobInfo:
+                    runServer = serverDict[jobInfo["runServerName"]]
+                    runServer.getCommandResponse(
+                        f"{'scancel' if runServer.hostInfo['resource_manager'] == 'slurm' else 'bkill'} {jobInfo['jobID']}"
+                    )
+                jobInfo["status"] = "KILLED"
+
+            elif jobInfo["status"] == "CALLBACK":
+                pass
+
+            # job finished or not started
+            else:
                 runServer = serverDict[jobInfo["runServerName"]]
-                jobInfo["runDir"] = (
-                    jobInfo["submitDir"]
-                    if jobInfo["runServerName"] == self.serverName
-                    else f"{runServer.workdir}/{uuid.uuid4()}"
-                )
+                jobStatusFromQueue = self.getJobStatusFromQueueGlobally(serverDict)
 
-            self.runAppRemote(jobInfo, serverDict)
+                jobStatus = None
+                inQueue = False
+                for i in jobStatusFromQueue:
+                    if i["jobID"] == jobInfo["jobID"] and i["partition"] == jobInfo["partition"]:
+                        jobStatus = i["status"]
+                        inQueue = True
+                        break
 
-        elif jobInfo["status"] == "KILL":
-            if "jobID" in jobInfo:
-                runServer = serverDict[jobInfo["runServerName"]]
-                runServer.getCommandResponse(
-                    f"{'scancel' if runServer.resource_manager == 'slurm' else 'bkill'} {jobInfo['jobID']}"
-                )
-            jobInfo["status"] = "KILLED"
-
-        elif jobInfo["status"] == "CALLBACK":
-            pass
-
-        # job finished or not started
-        else:
-            runServer = serverDict[jobInfo["runServerName"]]
-            inQueue = jobInfo["jobID"] in jobStatusFromQueue[jobInfo["runServerName"]]
-
-            # job finished
-            # if not inQueue or jobStatusFromQueue[jobInfo["runServerName"]][jobInfo["jobID"]]["status"] in ["COMPLETED","CANCELLED","FAILED","TIMEOUT","DONE","EXIT"]:
-            if not inQueue:
-                # remote job, scp needed
-                if jobInfo["runServerName"] != self.serverName:
-                    if "large" in jobInfo["tags"]:
-                        copyWhat = "*"
-                    elif "vasp" in jobInfo["app"]:
-                        copyWhat = "{*.log,*.json,AECCAR*,OUTCAR,vasprun.xml,OSZICAR,CONTCAR,PROCAR,DOSCAR,EIGENVAL}"
+                # job finished
+                if not inQueue:
+                    # remote job, rsync needed
+                    if jobInfo["runServerName"] == self.hostInfo['name']:
+                        success = True
                     else:
-                        copyWhat = "*"
+                        # if "large" in jobInfo["tags"]:
+                        #     copyWhat = "*"
+                        # elif "vasp" in jobInfo["app"]:
+                        #     copyWhat = "{*.log,*.json,AECCAR*,OUTCAR,vasprun.xml,OSZICAR,CONTCAR,PROCAR,DOSCAR,EIGENVAL}"
+                        # else:
+                        #     copyWhat = "*"
 
-                    # if runDir not exist, scp scpSuccess = True
-                    # 远程计算文件没了
-                    if runServer.getCommandResponse(f"ls \"{jobInfo['runDir']}\"")[1] != "":
-                        scpSuccess = True
-                    else:
-                        scpSuccess = runServer.scp(
-                            f"{jobInfo['runDir']}/{copyWhat}",
+                        # if runDir not exist, success = True
+                        # 远程计算文件没了
+                        if runServer.getCommandResponse(f"ls \"{jobInfo['runDir']}\"")[1] != "":
+                            success = True
+                        else:
+                            success = runServer.rsync(
+                                f"{jobInfo['runDir']}/*",
+                                self,
+                                f"{jobInfo['submitDir']}",
+                                limited = False,
+                            )
+
+                    if success:
+                        jobInfo["status"] = "CALLBACK"
+
+                # job running, update files
+                else:
+                    if (jobInfo["runServerName"] != self.hostInfo['name'] and jobStatus == "RUN"):
+                        runServer.rsync(
+                            f"{jobInfo['runDir']}/*",
                             self,
                             f"{jobInfo['submitDir']}",
                         )
-                        # if scpSuccess:
-                        #     self.getCommandResponse(f"rm '{jobInfo['submitDir']}/STOPCAR'")
+                    jobInfo["status"] = jobStatus
+                    jobInfo["updateTime"] = time.time()
 
-                else:
-                    scpSuccess = True
+            self.saveHotJobAsJson(jobInfo, jobName)
+            # self.saveJson(f"{jobInfo['submitDir']}/{jobName.split("-")[0]}.json", jobInfo)
+            self.saveJson(f"{jobInfo['submitDir']}/status.json", {"status": jobInfo["status"]})
 
-                if scpSuccess:
-                    jobInfo["status"] = "CALLBACK"
-
-            # job running
-            else:
-                if (
-                    jobInfo["runServerName"] != self.serverName
-                    and jobStatusFromQueue[jobInfo["runServerName"]][jobInfo["jobID"]] == "RUN"
-                ):
-                    runServer.scp(
-                        f"{jobInfo['runDir']}/{{*.log,CONTCAR,OSZICAR,PROCAR}}",
-                        self,
-                        f"{jobInfo['submitDir']}",
-                    )
-                jobInfo["status"] = jobStatusFromQueue[jobInfo["runServerName"]][jobInfo["jobID"]]
-                jobInfo["updateTime"] = time.time()
-
-        self.saveHotJobAsJson(jobInfo, jobName)
-        self.saveJson(f"{jobInfo['submitDir']}/{jobName.split("-")[0]}.json", jobInfo)
-        self.saveJson(f"{jobInfo['submitDir']}/status.json", {"status": jobInfo["status"]})
-
-        if jobInfo["status"] == "CALLBACK":
-            self.getCommandResponse(f"mv {self.workdir}/jobs/{jobName} {self.workdir}/jobs/done")
-        elif jobInfo["status"] == "KILLED":
-            self.getCommandResponse(f"rm {self.workdir}/jobs/{jobName}")
-
-    def getJobStatus(self):
-        hotJobList = self.getHotJobList()
-        jobStatusAsDict = []
-        for jobName in hotJobList:
-            jobInfo = self.getHotJobAsDict(jobName)
-            jobStatusAsDict.append(jobInfo)
-        return jobStatusAsDict
-
-    def getJobStatusGlobally(self, serverDict):
-        globalJobStatusAsDict = []
-        for serverName in serverDict:
-            server_obj = serverDict[serverName]
-            globalJobStatusAsDict += server_obj.getJobStatus()
-
-        _partitionStatus = {}
-        for jobInfo in globalJobStatusAsDict:
-            # only for the jobs have partition
-            if "partition" in jobInfo:
-                if jobInfo["partition"] in _partitionStatus:
-                    _partitionStatus[jobInfo["partition"]].append(jobInfo.get("status"))
-                else:
-                    _partitionStatus[jobInfo["partition"]] = [jobInfo.get("status")]
-
-        for partition in _partitionStatus:
-            NR = _partitionStatus[partition].count("RUN")
-            NP = _partitionStatus[partition].count("PEND")
-            NS = _partitionStatus[partition].count("SUBMIT")
-            NS2 = _partitionStatus[partition].count("SUBMITTED")
-            _partitionStatus[partition] = (NP + NS + NS2) / (NR + 0.3)
-        return _partitionStatus
-
-    def _submitJobAndCallback(self, serverDict):
-        # update job status
-        hotJobList = self.getHotJobList()
-        jobStatusFromQueue = self.updateJobStatusGlobally(serverDict)
-        for jobName in hotJobList:
-            self.dealJob(jobName, jobStatusFromQueue, serverDict)
+            if jobInfo["status"] == "CALLBACK":
+                self.getCommandResponse(f"mv {self.hostInfo['workdir']}/jobs/{jobName} {self.hostInfo['workdir']}/jobs/done")
+            elif jobInfo["status"] == "KILLED":
+                self.getCommandResponse(f"rm {self.hostInfo['workdir']}/jobs/{jobName}")
 
     async def submitJobAndCallback(self, serverDict):
         while True:
-            self._submitJobAndCallback(serverDict)
+            self.updateJob(serverDict)
             # print current time
-            if self.serverName == "homelab":
-                print(echoStyle(self.serverName, time.strftime("%Y-%m-%d %H:%M:%S")))
+            if self.hostInfo['name'] == "homelab":
+                info("Another loop")
             await asyncio.sleep(600)
 
 class servers:
@@ -688,12 +733,9 @@ class servers:
         for jsonFile in os.listdir(loginPath):
             if jsonFile.endswith(".json"):
                 server_obj = server(f"{loginPath}/{jsonFile}")
-                print(f"LOGIN {loginPath}/{jsonFile}")
                 server_obj.login()
                 if server_obj.isActive():
-                    self.serverDict[server_obj.serverName] = server_obj
-                else:
-                    print(f"LOGIN FAIL {server_obj.serverName}")
+                    self.serverDict[server_obj.hostInfo['name']] = server_obj
 
     def login(self):
         for server in self.serverDict.values():
@@ -701,28 +743,28 @@ class servers:
 
     def purge(self):
         for serverName, server in self.serverDict.items():
-            print(f"PURGE {serverName}")
-            server.getCommandResponse(f"rm {server.workdir}/*")
+            info(f"Purging {serverName}")
+            server.getCommandResponse(f"rm {server.hostInfo['workdir']}/*")
             server.getCommandResponse(
-                f"find {server.workdir} -type d -mtime +7 | xargs rm -r"
+                f"find {server.hostInfo['workdir']} -type d -mtime +7 | xargs rm -r"
             )
             server.getCommandResponse(
-                f"find {server.workdir}/jobs/done -type f -mtime +7 | xargs rm"
+                f"find {server.hostInfo['workdir']}/jobs/done -type f -mtime +7 | xargs rm"
             )
 
     def update(self):
         for serverName, server in self.serverDict.items():
-            print(f"UPDATE {serverName}")
+            info(f"Updating {serverName}")
             server.syncScript()
 
 
 if __name__ == "__main__":
     ss = servers()
-    ss.serverDict
     ss.purge()
     ss.update()
     homelab = ss.serverDict["homelab"]
-    # micro = ss.serverDict["micro"]
+    c606 = ss.serverDict["c606"]
+    micro = ss.serverDict["micro"]
     # ckduan2 = ss.serverDict["ckduan2"]
     # hh20 = ss.serverDict["hh20"]
     # t1 = ss.serverDict["T420-1"]
@@ -730,9 +772,8 @@ if __name__ == "__main__":
 
     async def main():
         task_list = []
-        for s in [homelab]:
+        for s in [homelab, c606, micro]:
             task_list.append(asyncio.create_task(s.submitJobAndCallback(ss.serverDict)))
-
         await asyncio.gather(*task_list)
 
     asyncio.run(main())

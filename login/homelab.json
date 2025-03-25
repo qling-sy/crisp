@@ -1,6 +1,6 @@
 {
-    "nickname": "homelab",
-    "host": "114.214.207.135",
+    "name": "homelab",
+    "ip": "114.214.207.135",
     "username": "duguex",
     "password": "zaqwsx",
     "port": 9022,
@@ -11,6 +11,7 @@
         "homelab"
     ],
     "resource_manager": "slurm",
+    "query": "squeue -p 6138,6138_test,6138_jj,6138_ql,6138_cat,6138_ck,6138_caf",
     "partitions": [
         "6138"
     ]

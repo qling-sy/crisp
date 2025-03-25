@@ -3,10 +3,9 @@
     "nsim": 16,
     "ncpu": 48,
     "vasp": {
-        "normal": "vasp_compute.sh"
+        "normal": "vasp_compute.sh",
+        "vtst": "vtst_compute.sh"
     },
-    "query": "-p compute -u ckduan",
-    "master": "micro",
     "bias": 0,
-    "jobNumLimit": true
+    "host": "micro"
 }
