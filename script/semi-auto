@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 import yaml
 from pymatgen.core import Composition, Structure
+import argparse
 
 from action import showBundle, vaspInputCheck, checkJobByPath, submit, kill, callback, rerun, chain, show
 from misc import color
@@ -36,11 +37,15 @@ cpd_dir = "cpd"
 unitcell_dir = "unitcell"
 defect_path = "defect"
 
+def run_command(command):
+    logging.info(f"Running command: {command}")
+    os.system(command)
+
 def prepare_and_run(path, pp):
     if not vaspInputCheck(path):
-        os.system(f'cd "{path}"; vise vs -x pbesol --options set_hubbard_u True -uis NSW 50 {("--potcar " + " ".join(pp)) if pp else ""}')
+        run_command(f'cd "{path}"; vise vs -x pbesol --options set_hubbard_u True -uis NSW 50 {("--potcar " + " ".join(pp)) if pp else ""}')
     if not os.path.isfile(f"{path}/status.json"):
-        # os.system(f'cd "{path}"; touch "remove [status.json] to reset"; future.py vasp')
+        # run_command(f'cd "{path}"; touch "remove [status.json] to reset"; future.py vasp')
         with open(f"{path}/remove [status.json] to reset", "w") as f:
             pass
         submit(["vasp"], path)
@@ -56,10 +61,10 @@ def cpd(obj, dopant_element, root, pp):
     # 需要提供目标化学式以及掺杂原子种类
     # 已经有的文件不会被覆盖
     if not os.path.isfile("mp_flag"):
-        os.system(
+        run_command(
             f"pydefect_vasp mp -e {' '.join(intrinsic_element + dopant_element)} --e_above_hull 0.0005"
             )
-        # os.system('touch "remove [mp_flag] to reset" mp_flag')
+        # run_command('touch "remove [mp_flag] to reset" mp_flag')
         with open("mp_flag", "w") as f:
             pass
         with open("remove [mp_flag] to reset", "w") as f:
@@ -118,7 +123,7 @@ def cpd(obj, dopant_element, root, pp):
 
     for path in to_be_linked:
         if not vaspInputCheck(path):
-            # os.system(f"rm -r '{path}'; ln -s '/mnt/shared/cpd_repo/{path}' .")
+            # run_command(f"rm -r '{path}'; ln -s '/mnt/shared/cpd_repo/{path}' .")
             shutil.rmtree(path)
             # os.symlink(f"/mnt/shared/cpd_repo/{path}", path)
             shutil.copytree(f"/mnt/shared/cpd_repo/{path}", path)
@@ -130,7 +135,7 @@ def cpd(obj, dopant_element, root, pp):
     if list(showBundle().keys()) == ["totally"]:
         for path in to_be_calculated:
             if path not in os.listdir("/mnt/shared/cpd_repo"):
-                # os.system(f"mv '{path}' /mnt/shared/cpd_repo; ln -s '/mnt/shared/cpd_repo/{path}' .")
+                # run_command(f"mv '{path}' /mnt/shared/cpd_repo; ln -s '/mnt/shared/cpd_repo/{path}' .")
                 # shutil.move(path, f"/mnt/shared/cpd_repo/{path}")
                 # os.symlink(f"/mnt/shared/cpd_repo/{path}", path)
                 shutil.copytree(path, f"/mnt/shared/cpd_repo/{path}")
@@ -140,7 +145,7 @@ def cpd(obj, dopant_element, root, pp):
         if not os.path.isfile("target_vertices.yaml"):
             dir_string = " ".join(cpd_info.keys())
             dir_string = dir_string.replace("(", "\(").replace(")", "\)")
-            os.system(f"pydefect_vasp mce -d {dir_string}")
+            run_command(f"pydefect_vasp mce -d {dir_string}")
 
             # 双原子气体能量修正
             composition_energies = yaml.safe_load(open("composition_energies.yaml", "r"))
@@ -155,7 +160,7 @@ def cpd(obj, dopant_element, root, pp):
         # create `relative_energies.yaml` and `standard_energies.yaml`
         if not os.path.isfile("target_vertices.yaml"):
         # if not os.path.isfile("relative_energies.yaml") or not os.path.isfile("standard_energies.yaml"):
-            os.system("pydefect sre")
+            run_command("pydefect sre")
 
         # 生成端点
         if not os.path.isfile("target_vertices.yaml"):
@@ -163,23 +168,23 @@ def cpd(obj, dopant_element, root, pp):
             # 调节不稳定化合物能量
             origin_energy = relative_energies[obj]
             current_energy = origin_energy
-            os.system(f'pydefect cv -t "{obj}"')
+            run_command(f'pydefect cv -t "{obj}"')
             while not os.path.isfile("chem_pot_diag.json"):
                 current_energy -= 0.01
                 relative_energies[obj] = current_energy
                 with open("relative_energies.yaml", "w") as f:
                     yaml.dump(relative_energies, f, default_flow_style=None)
-                os.system(f'pydefect cv -t "{obj}"')
+                run_command(f'pydefect cv -t "{obj}"')
             if current_energy != origin_energy:
                 print(
                     f"Energy of {obj} is adjusted from {origin_energy} to {current_energy}."
                 )
-            # os.system('touch "remove [target_vertices.yaml] to reset"')
+            # run_command('touch "remove [target_vertices.yaml] to reset"')
             with open("remove [target_vertices.yaml] to reset", "w") as f:
                 pass
 
             # if not os.path.isfile("cpd.pdf"):
-            os.system("pydefect pc")
+            run_command("pydefect pc")
         return unitcell_path
     else:
         return None
@@ -196,7 +201,6 @@ def unitcell(path, obj, root, pp):
     if not os.path.isdir("structure_opt"):
         # os.symlink(path, "structure_opt")
         shutil.copytree(path, "structure_opt")
-
 
     prepare_and_run(f"{root}/{unitcell_dir}/structure_opt", pp)
     status = checkJobByPath("structure_opt")
@@ -223,9 +227,9 @@ def unitcell(path, obj, root, pp):
                 if not vaspInputCheck(path):
                     shutil.copy("structure_opt/POSCAR", f"{path}/POSCAR")
                     shutil.copy("structure_opt/prior_info.yaml", f"{path}/prior_info.yaml")
-                    os.system(f"cd {path}; {vise_dict[path]}")
+                    run_command(f"cd {path}; {vise_dict[path]}")
                 if not os.path.isfile(f"{path}/status.json"):
-                    # os.system(f"cd {path}; touch 'remove [status.json] to reset'; future.py vasp")
+                    # run_command(f"cd {path}; touch 'remove [status.json] to reset'; future.py vasp")
                     with open(f"{path}/remove [status.json] to reset", "w") as f:
                         pass
                     submit(["vasp"], f"{root}/{unitcell_dir}/{path}")
@@ -236,21 +240,21 @@ def unitcell(path, obj, root, pp):
         if "_mp-" in unitcell_path and unitcell_path not in os.listdir("/mnt/shared/unitcell_repo"):
             os.makedirs(f"/mnt/shared/unitcell_repo/{unitcell_path}")
             for path in ["band", "dos", "dielectric"]:
-                # os.system(f"mv {path} /mnt/shared/unitcell_repo/{unitcell_path}")
+                # run_command(f"mv {path} /mnt/shared/unitcell_repo/{unitcell_path}")
                 shutil.move(path, f"/mnt/shared/unitcell_repo/{unitcell_path}")
-                # os.system(f"ln -s /mnt/shared/unitcell_repo/{unitcell_path}/{path} .")
+                # run_command(f"ln -s /mnt/shared/unitcell_repo/{unitcell_path}/{path} .")
                 # os.symlink(f"/mnt/shared/unitcell_repo/{unitcell_path}/{path}", path)
                 shutil.copytree(f"/mnt/shared/unitcell_repo/{unitcell_path}/{path}", path)
 
         if not os.path.isfile("unitcell.yaml"):
-            os.system("cd band; vise pb")
-            os.system("cd dos; vise pd")
-            os.system("cd dielectric; vise pdf")
-            os.system("cd dos; pydefect_vasp le -v AECCAR0 AECCAR1 AECCAR2 -i all_electron_charge")
-            os.system(
+            run_command("cd band; vise pb")
+            run_command("cd dos; vise pd")
+            run_command("cd dielectric; vise pdf")
+            run_command("cd dos; pydefect_vasp le -v AECCAR0 AECCAR1 AECCAR2 -i all_electron_charge")
+            run_command(
                 f"pydefect_vasp u -vb band/vasprun.xml -ob band/OUTCAR -odc dielectric/OUTCAR -odi dielectric/OUTCAR -n '{obj}'"
             )
-            # os.system("touch 'remove [unitcell.yaml] to reset'")
+            # run_command("touch 'remove [unitcell.yaml] to reset'")
             with open("remove [unitcell.yaml] to reset", "w") as f:
                 pass
         return True
@@ -290,11 +294,11 @@ async def defect(path, dopant_element, interstitial, iindex, complex_defect, rem
 
     # construct supercell
     if not os.path.isfile("supercell_info.json"):
-        os.system(f"pydefect s -p {path} --max_atoms 400")
+        run_command(f"pydefect s -p {path} --max_atoms 400")
 
     if interstitial and json.load(open("supercell_info.json"))["interstitials"] == [] and dos_extrema_path:
         print("The candidates of interstitials are listed below:")
-        os.system(f"pydefect_print {dos_extrema_path}")
+        run_command(f"pydefect_print {dos_extrema_path}")
         if iindex == []:
             logging.warning(
                 "Please specify the interstitials to calculate with 'iindex'."
@@ -302,16 +306,16 @@ async def defect(path, dopant_element, interstitial, iindex, complex_defect, rem
             return
         else:
             interstitial_sites = " ".join(iindex)
-        os.system(
+        run_command(
             f"pydefect_util ai --local_extrema {dos_extrema_path} -i {interstitial_sites}"
         )
 
     if not os.path.isfile("defect_in.yaml"):
         if dopant_element:
-            os.system(f"pydefect ds -d {' '.join(dopant_element)}")
+            run_command(f"pydefect ds -d {' '.join(dopant_element)}")
         else:
-            os.system("pydefect ds")
-        # os.system("touch 'remove [defect_in.yaml] to reset'")
+            run_command("pydefect ds")
+        # run_command("touch 'remove [defect_in.yaml] to reset'")
         with open("remove [defect_in.yaml] to reset", "w") as f:
             pass
 
@@ -323,8 +327,8 @@ async def defect(path, dopant_element, interstitial, iindex, complex_defect, rem
     
     if not os.path.isfile("defect_generate_flag"):
         anyKey(y)
-        os.system("pydefect_vasp de")
-        # os.system("touch 'remove [defect_generate_flag] to reset' defect_generate_flag")
+        run_command("pydefect_vasp de")
+        # run_command("touch 'remove [defect_generate_flag] to reset' defect_generate_flag")
         with open("remove [defect_generate_flag] to reset", "w") as f:
             pass
         with open("defect_generate_flag", "w") as f:
@@ -333,7 +337,7 @@ async def defect(path, dopant_element, interstitial, iindex, complex_defect, rem
     # generate defect calculations
     for path in os.listdir():
         if os.path.isdir(path) and not vaspInputCheck(path):
-            os.system(f"cd {path}; vise vs -x pbesol -t defect -k 0.1 --options set_hubbard_u True -uis NSW 50 {('--potcar ' + ' '.join(pp)) if pp else ''}")
+            run_command(f"cd {path}; vise vs -x pbesol -t defect -k 0.1 --options set_hubbard_u True -uis NSW 50 {('--potcar ' + ' '.join(pp)) if pp else ''}")
 
 
     # construct structure of complex defects
@@ -365,16 +369,13 @@ async def defect(path, dopant_element, interstitial, iindex, complex_defect, rem
 
             os.chdir(motif_path)
             motif_entry = json.load(open("defect_entry.json"))
-
             motif_center = motif_entry["defect_center"]
-
             motif_structure = Structure.from_dict(motif_entry["structure"])
             motif_structure.to(fmt="poscar", filename="POSCAR-fine")
             lattice_matrix = motif_entry["structure"]["lattice"]["matrix"]
 
-            os.system("pydefect s -p POSCAR-fine --matrix 1 1 1")
+            run_command("pydefect s -p POSCAR-fine --matrix 1 1 1")
             # pydefect generate supercell will shift atoms, we need to shift back
-            # perturbed_motif_structure.to(fmt="poscar", filename="POSCAR-perturbed")
             sposcar = Structure.from_file("SPOSCAR")
             shift = motif_structure[0].frac_coords - sposcar[0].frac_coords
             _motif_center = np.array(motif_center) - np.array(shift)
@@ -416,7 +417,7 @@ async def defect(path, dopant_element, interstitial, iindex, complex_defect, rem
             with open("defect_in.yaml", "w") as f:
                 yaml.dump(defect_in_new, f, default_flow_style=None)
 
-            os.system("pydefect_vasp de")
+            run_command("pydefect_vasp de")
 
             defect_in_refresh = {}
             for defect, valence in defect_in_new.items():
@@ -438,8 +439,8 @@ async def defect(path, dopant_element, interstitial, iindex, complex_defect, rem
 
                     # regenerate defect entry
                     # os.remove(f"{name}_{valence}/defect_entry.json")
-                    os.system(f"vise vs -x pbesol -t defect -k 0.1 -d {name}_{valence} --options set_hubbard_u True -uis NSW 50 {('--potcar ' + ' '.join(pp)) if pp else ''}")
-                    # os.system(f"pydefect_vasp_util de -d {name}_{valence} -p ../perfect/POSCAR -n {_motif}+{name}")
+                    run_command(f"vise vs -x pbesol -t defect -k 0.1 -d {name}_{valence} --options set_hubbard_u True -uis NSW 50 {('--potcar ' + ' '.join(pp)) if pp else ''}")
+                    # run_command(f"pydefect_vasp_util de -d {name}_{valence} -p ../perfect/POSCAR -n {_motif}+{name}")
                     with open(f"{name}_{valence}/defect_entry.json", "r") as f:
                         defect_entry = json.load(f)
                     defect_entry["name"] = f"{_motif}+{name}"
@@ -461,32 +462,32 @@ async def defect(path, dopant_element, interstitial, iindex, complex_defect, rem
 
     anyKey(y)
     if not os.path.isfile("perfect/status.json"):
-        # os.system(f"cd perfect; future.py vasp")
+        # run_command(f"cd perfect; future.py vasp")
         submit(["vasp"], f"{root}/{defect_path}/perfect")
-    # os.system(f"future.py chain vasp")
+    # run_command(f"future.py chain vasp")
     await chain(["vasp"], f"{root}/{defect_path}")
 
     if list(showBundle().keys()) == ["totally"]:
         if not os.path.isfile("defect_energy_summary.json"):
-            os.system("pydefect_vasp cr -d *_* perfect")
-            os.system(
+            run_command("pydefect_vasp cr -d *_* perfect")
+            run_command(
                 "pydefect efnv -d *_* -pcr perfect/calc_results.json -u ../unitcell/unitcell.yaml"
             )
-            os.system("pydefect dsi -d *_*")
-            os.system("pydefect_util dvf -d *_*")
-            os.system("pydefect_vasp pbes -d perfect")
-            os.system("pydefect_vasp beoi -d *_* -pbes perfect/perfect_band_edge_state.json")
-            os.system("pydefect bes -d *_* -pbes perfect/perfect_band_edge_state.json")
-            os.system(
+            run_command("pydefect dsi -d *_*")
+            run_command("pydefect_util dvf -d *_*")
+            run_command("pydefect_vasp pbes -d perfect")
+            run_command("pydefect_vasp beoi -d *_* -pbes perfect/perfect_band_edge_state.json")
+            run_command("pydefect bes -d *_* -pbes perfect/perfect_band_edge_state.json")
+            run_command(
                 "pydefect dei -d *_* -pcr perfect/calc_results.json -u ../unitcell/unitcell.yaml -s ../cpd/standard_energies.yaml"
             )
 
             # if not os.path.isfile("defect_energy_summary.json"):
-            os.system(
+            run_command(
                 f"pydefect des -d *_* -u ../unitcell/unitcell.yaml -pbes perfect/perfect_band_edge_state.json -t ../cpd/target_vertices.yaml"
             )
             # if not os.path.isfile("calc_summary.json"):
-            os.system("pydefect cs -d *_* -pcr perfect/calc_results.json")
+            run_command("pydefect cs -d *_* -pcr perfect/calc_results.json")
             if chem_pot_path:
                 # target: SiC
                 # A:
@@ -506,8 +507,8 @@ async def defect(path, dopant_element, interstitial, iindex, complex_defect, rem
 
                 target_vertices = list(yaml.safe_load(open(chem_pot_path, "r")).keys())[1:]
                 for vertex in target_vertices:
-                    os.system(f"pydefect pe -d defect_energy_summary.json -l {vertex}")
-            # os.system("touch 'remove [defect_energy_summary.json] to reset'")
+                    run_command(f"pydefect pe -d defect_energy_summary.json -l {vertex}")
+            # run_command("touch 'remove [defect_energy_summary.json] to reset'")
             with open("remove [defect_energy_summary.json] to reset", "w") as f:
                 pass
         return True
@@ -522,7 +523,7 @@ async def single_run(root, y=False):
     logging.info(f"Current root: {root}")
     if not os.path.isfile("info.json"):
         json.dump(sample_info, open("sample_info.json", "w"), indent=4)
-        # os.system("touch 'mv sample_info.json info.json to start'")
+        # run_command("touch 'mv sample_info.json info.json to start'")
         with open("mv sample_info.json info.json to start", "w") as f:
             pass
         return
@@ -566,8 +567,26 @@ async def loop_run():
                 os.chdir(abs_path)
                 os.chdir("..")
         show()
-        rerun([],"")
+        # rerun([],"")
         await asyncio.sleep(600)
 
 if __name__ == "__main__":
-    asyncio.run(loop_run())
+    parser = argparse.ArgumentParser(
+        description="lalala"
+    )
+    parser.add_argument(
+        "-y",
+        "--yes",
+        action="store_true",
+        default=False,
+        help="Auto continue.",
+    )
+
+    args = parser.parse_args()
+    if args.yes:
+        asyncio.run(loop_run())
+    else:
+        asyncio.run(single_run(os.getcwd(), False))
+
+
+    

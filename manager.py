@@ -594,12 +594,16 @@ class server:
         if "vasp" in jobInfo["app"]:
             # set ncore and nsim and kpar
             incar = Incar.from_str(self.getCommandResponse(f"cat '{jobInfo['runDir']}/INCAR'")[0])
+            # "ncpu"
             if incar.get("NCORE", 0) != 1:
-                incar["NCORE"] = (
-                    1
-                    if incar.get("IBRION", 0) in [5, 6, 7, 8]
-                    else self.partitionInfo[jobInfo["partition"]]["ncore"]
-                )
+                if incar.get("IBRION", 0) in [5, 6, 7, 8]:
+                    incar["NCORE"] = 1
+                elif "IMAGES" in incar:
+                    ncpu_per_image = self.partitionInfo[jobInfo["partition"]]["ncpu"] // incar.get("IMAGES")
+                    incar["NCORE"] = ncpu_per_image
+                else:
+                    incar["NCORE"] = self.partitionInfo[jobInfo["partition"]]["ncore"]
+
             incar["NSIM"] = self.partitionInfo[jobInfo["partition"]]["nsim"]
             self.getCommandResponse(
                 f"echo '{incar.get_str()}' > '{jobInfo['runDir']}/INCAR'"
@@ -611,6 +615,7 @@ class server:
         # update job status
         hotJobList = self.getHotJobList()
         for jobName in hotJobList:
+            info(echoStyle(self.hostInfo['name'], f"Update job {jobName}"))
             jobInfo = self.getHotJobAsDict(jobName)
             # 如果有机器中途出现问题，跳过
             if "runServerName" in jobInfo and jobInfo["runServerName"] not in serverDict:
@@ -723,8 +728,8 @@ class server:
         while True:
             self.updateJob(serverDict)
             # print current time
-            if self.hostInfo['name'] == "homelab":
-                info("Another loop")
+            # if self.hostInfo['name'] == "homelab":
+            info(echoStyle(self.hostInfo['name'], "Another loop"))
             await asyncio.sleep(600)
 
 class servers:

@@ -28,7 +28,7 @@ miscList = ["large"]
 
 def vaspInputCheck(tarPath):
     # tarPath have INCAR, POSCAR, POTCAR, KPOINTS
-    if all(os.path.exists(f"{tarPath}/{i}") for i in ["INCAR", "POSCAR", "POTCAR", "KPOINTS"]):
+    if all(os.path.exists(f"{tarPath}/{i}") for i in ["INCAR", "POTCAR", "KPOINTS"]):
         return True
     else:
         return False
@@ -249,13 +249,20 @@ def getOutofDateJob():
 
 
 def checkJobByPath(submitDir):
+    isConverged = "to be determined"
     if not os.path.exists(submitDir):
         isConverged = "lost 作业路径丢失"
-    elif not os.path.exists(os.path.join(submitDir, "vasprun.xml")):
-        isConverged = "miss 未找到vasprun.xml"
     else:
+        if os.path.exists(os.path.join(submitDir, "vasprun.xml")):
+            vasp_run_path = os.path.join(submitDir, "vasprun.xml")           
+        elif os.path.exists(os.path.join(submitDir, "01", "vasprun.xml")):
+            vasp_run_path = os.path.join(submitDir, "01", "vasprun.xml")
+        else:
+            isConverged = "miss 未找到vasprun.xml"
+    
+    if isConverged == "to be determined":
         try:
-            vasprun = Vasprun(os.path.join(submitDir, "vasprun.xml"))
+            vasprun = Vasprun(vasp_run_path)
             converged = vasprun.converged
             converged_electronic = vasprun.converged_electronic
             # converged_ionic = vasprun.converged_ionic
