@@ -294,7 +294,7 @@ async def defect(path, dopant_element, interstitial, iindex, complex_defect, rem
 
     # construct supercell
     if not os.path.isfile("supercell_info.json"):
-        run_command(f"pydefect s -p {path} --max_atoms 400")
+        run_command(f"pydefect s -p {path} --max_atoms 500")
 
     if interstitial and json.load(open("supercell_info.json"))["interstitials"] == [] and dos_extrema_path:
         print("The candidates of interstitials are listed below:")
