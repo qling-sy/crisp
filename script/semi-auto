@@ -222,9 +222,11 @@ def unitcell(path, obj, root, pp, auto):
     if not os.path.isdir("structure_opt"):
         # os.symlink(path, "structure_opt")
         shutil.copytree(path, "structure_opt")
-    input(
-        "If you want to use your own structure as unitcell, please replace POSCAR in structure_opt."
-    )
+    
+    if not auto:
+        input(
+            "If you want to use your own structure as unitcell, please replace POSCAR in structure_opt."
+        )
 
     prepare_and_run(f"{root}/{unitcell_dir}/structure_opt", pp)
     status = checkJobByPath("structure_opt")
