@@ -636,14 +636,12 @@ async def single_run(root, auto):
         logging.warning("cpd calculations are not finished.")
         return
     # unitcell_done = unitcell(f"/mnt/shared/cpd_repo/{unitcell_path}", info["obj"], root, pp)
-    unitcell_done = unitcell(
-        f"/mnt/shared/cpd_repo/{unitcell_path}", info["obj"], root, pp, auto
-    )
+    unitcell_done = unitcell(unitcell_path, info["obj"], root, pp, auto)
     if unitcell_done == None:
         logging.warning("unitcell calculations are not finished.")
         return
     defect_done = await defect(
-        f"/mnt/shared/cpd_repo/{unitcell_path}/CONTCAR",
+        f"{unitcell_path}/CONTCAR",
         info["dopant_element"],
         info["interstitial"],
         info["iindex"],
