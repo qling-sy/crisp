@@ -186,18 +186,28 @@ def cpd(obj, dopant_element, root, pp, auto):
         if not os.path.isfile("target_vertices.yaml"):
             relative_energies = yaml.safe_load(open("relative_energies.yaml", "r"))
             # 调节不稳定化合物能量
-            origin_energy = relative_energies[obj]
+            
+            target_composition
+            for composition_string in relative_energies:
+                composition = Composition(composition_string)
+                if composition == target_composition:
+                    break
+            else:
+                raise
+
+
+            origin_energy = relative_energies[composition_string]
             current_energy = origin_energy
-            run_command(f'pydefect cv -t "{obj}"')
+            run_command(f'pydefect cv -t "{composition_string}"')
             while not os.path.isfile("chem_pot_diag.json"):
                 current_energy -= 0.01
-                relative_energies[obj] = current_energy
+                relative_energies[composition_string] = current_energy
                 with open("relative_energies.yaml", "w") as f:
                     yaml.dump(relative_energies, f, default_flow_style=None)
-                run_command(f'pydefect cv -t "{obj}"')
+                run_command(f'pydefect cv -t "{composition_string}"')
             if current_energy != origin_energy:
                 print(
-                    f"Energy of {obj} is adjusted from {origin_energy} to {current_energy}."
+                    f"Energy of {composition_string} is adjusted from {origin_energy} to {current_energy}."
                 )
             # run_command('touch "remove [target_vertices.yaml] to reset"')
             with open("remove [target_vertices.yaml] to reset", "w") as f:
