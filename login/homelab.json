@@ -1,9 +1,9 @@
 {
     "name": "homelab",
-    "ip": "114.214.207.135",
+    "ip": "114.214.196.221",
     "username": "duguex",
     "password": "zaqwsx",
-    "port": 9022,
+    "port": 7742,
     "totp_secret": null,
     "workdir": "/home/duguex/rc-tmp",
     "slave": [
