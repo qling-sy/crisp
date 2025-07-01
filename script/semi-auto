@@ -406,7 +406,7 @@ async def defect(
     for path in os.listdir():
         if os.path.isdir(path) and not vaspInputCheck(path):
             run_command(
-                f"cd {path}; vise vs -x pbesol -t defect -k 0.1 --options set_hubbard_u True -uis NSW 50 {('--potcar ' + ' '.join(pp)) if pp else ''}"
+                f"cd {path}; vise vs -x pbesol -t defect -k 0.1 --options set_hubbard_u True -uis NSW 50 SIGMA 0.02 LORBIT 11 {('--potcar ' + ' '.join(pp)) if pp else ''}"
             )
 
     # construct structure of complex defects
