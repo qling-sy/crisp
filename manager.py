@@ -771,7 +771,7 @@ if __name__ == "__main__":
     ss.purge()
     ss.update()
     homelab = ss.serverDict["homelab"]
-    # micro = ss.serverDict["micro"]
+    micro = ss.serverDict["micro"]
     c606 = ss.serverDict["c606"]
     # ckduan2 = ss.serverDict["ckduan2"]
     # hh20 = ss.serverDict["hh20"]
@@ -780,7 +780,7 @@ if __name__ == "__main__":
 
     async def main():
         task_list = []
-        for s in [homelab, c606]:
+        for s in [homelab, c606, micro]:
             task_list.append(asyncio.create_task(s.submitJobAndCallback(ss.serverDict)))
         await asyncio.gather(*task_list)
 
