@@ -328,7 +328,7 @@ class server:
         port = tarServer.hostInfo['port']
         username = tarServer.hostInfo['username']
         ip = tarServer.hostInfo['ip']
-        command = f"rsync {'--max-size=100m' if limited else ''} -auvz -e 'ssh -p {port}' {srcPath} {username}@{ip}:{tarPath}"
+        command = f"rsync {'--max-size=100m' if limited else ''} -ac -e 'ssh -p {port}' {srcPath} {username}@{ip}:{tarPath}"
         command = command.replace("(", r"\(").replace(")", r"\)").replace("[", r"\[").replace("]", r"\]")
         info(
             echoStyle(
