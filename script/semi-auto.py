@@ -24,7 +24,6 @@ from action import (
     chain,
     show,
 )
-from misc import color
 
 # setting logging
 logging.basicConfig(
@@ -32,6 +31,9 @@ logging.basicConfig(
     format="%(asctime)s %(filename)s[line:%(lineno)d] %(levelname)s %(message)s",
     datefmt="%a, %d %b %Y %H:%M:%S",
 )
+
+# 开始一个项目需要 原胞结构文件 以及掺杂的元素种类 
+# 原胞文件由用户提供或者通过mp数据库计算得到
 
 sample_info = {
     "obj": "GaN",

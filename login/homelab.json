@@ -5,7 +5,7 @@
     "password": "zaqwsx",
     "port": 7742,
     "totp_secret": null,
-    "workdir": "/home/duguex/rc-tmp",
+    "workdir": "/mnt/shared/rc-tmp",
     "slave": [
         "micro",
         "homelab"

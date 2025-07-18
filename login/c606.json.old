@@ -5,7 +5,7 @@
     "password": "physics606",
     "port": 4399,
     "totp_secret": null,
-    "workdir": "/mnt/shared/home/c606/rc-tmp",
+    "workdir": "/mnt/shared/rc-tmp",
     "slave": [
         "micro",
         "homelab"
