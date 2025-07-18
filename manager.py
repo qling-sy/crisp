@@ -37,6 +37,10 @@ err_white_list = [
     "No unfinished job found",
 ]
 
+rootDir = "D:/github/crisp/"
+partitionPath = rootDir + "partition"
+loginPath = rootDir + "login"
+scriptPath = rootDir + "script"
 
 # better display output of interactive command
 def reform_ANSI(ansi):
