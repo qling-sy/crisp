@@ -252,7 +252,7 @@ class server:
         shellInteractive.close()
 
     def rsync(self, srcPath, tarServer, tarPath, limited=True):
-        if self.hostInfo["alias"] == tarServer.hostInfo["alias"]:
+        if self.hostInfo["name"] == tarServer.hostInfo["name"]:
             return True
 
         srcDir = srcPath.rsplit("/", 1)[0]
@@ -469,7 +469,7 @@ class server:
 
     def runAppRemote(self, jobInfo, serverDict):
         runServer = serverDict[jobInfo["runServerName"]]
-        if self.hostInfo["alias"] != jobInfo["runServerName"]:
+        if self.hostInfo["name"] != jobInfo["runServerName"]:
             runServer.getCommandResponse(f"mkdir {jobInfo['runDir']}")
             # 不同计算任务的需要进行传输的文件
             # if "large" in jobInfo["tags"]:
@@ -616,7 +616,7 @@ class server:
 
                     jobInfo["runDir"] = (
                         jobInfo["submitDir"]
-                        if jobInfo["runServerName"] == self.hostInfo["alias"]
+                        if jobInfo["runServerName"] == self.hostInfo["name"]
                         else f"{runServer.hostInfo['workdir']}/{uuid.uuid4()}"
                     )
 
@@ -652,7 +652,7 @@ class server:
                 # job finished
                 if not inQueue:
                     # remote job, rsync needed
-                    if jobInfo["runServerName"] == self.hostInfo["alias"]:
+                    if jobInfo["runServerName"] == self.hostInfo["name"]:
                         success = True
                     else:
                         # if "large" in jobInfo["tags"]:
@@ -685,7 +685,7 @@ class server:
                 # job running, update files
                 else:
                     if (
-                        jobInfo["runServerName"] != self.hostInfo["alias"]
+                        jobInfo["runServerName"] != self.hostInfo["name"]
                         and jobStatus == "RUN"
                     ):
                         runServer.rsync(
