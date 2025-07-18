@@ -1,10 +1,16 @@
+from math import e
 import os
 import json
 from misc import color
 
 
 # in case the directory does not exist
-rcTmpPath = os.path.expanduser("~/rc-tmp")
+
+if os.path.exists("/mnt/shared/rc-tmp"):
+    rcTmpPath = "/mnt/shared/rc-tmp"
+else:
+    rcTmpPath = os.path.expanduser("~/rc-tmp")
+    
 hotPath = rcTmpPath + "/jobs"
 donePath = hotPath + "/done"
 

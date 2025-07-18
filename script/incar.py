@@ -5,7 +5,12 @@ from pymatgen.core import Structure
 import json
 from copy import deepcopy
 
-converted_repo = json.load(open("/home/duguex/rc-tmp/small_repo.json"))
+if os.path.exists("/mnt/shared/rc-tmp"):
+    rcTmpPath = "/mnt/shared/rc-tmp"
+else:
+    rcTmpPath = os.path.expanduser("~/rc-tmp")
+
+converted_repo = json.load(open(f"{rcTmpPath}/vasp_input_repo.json"))
 small_repo = {tuple(k.split("_")): v for k, v in converted_repo.items()}
 
 poscar = Structure.from_file("POSCAR")

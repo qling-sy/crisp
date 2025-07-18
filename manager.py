@@ -42,6 +42,7 @@ partitionPath = rootDir + "partition"
 loginPath = rootDir + "login"
 scriptPath = rootDir + "script"
 
+
 # better display output of interactive command
 def reform_ANSI(ansi):
     ansi_escape = re.compile(r"/x1B(?:[@-Z/\-_]|\[[0-?]*[ -/]*[@-~])")
