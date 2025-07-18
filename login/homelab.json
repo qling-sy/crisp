@@ -1,5 +1,6 @@
 {
     "name": "homelab",
+    "alias": "homelab",
     "ip": "114.214.196.221",
     "username": "duguex",
     "password": "zaqwsx",
