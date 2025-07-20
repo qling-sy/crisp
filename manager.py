@@ -7,6 +7,7 @@ import time
 import re
 import asyncio
 import uuid
+import numpy as np
 
 import pandas as pd
 from pymatgen.io.vasp import Incar
@@ -25,6 +26,31 @@ statusMapping = {
     "UNKWN": "KILL",
     "RH": "KILL",
 }
+
+statusMapping = {
+    "PD": "PEND",
+    "R": "RUN",
+    "S": "SUSPEND",
+    "UNKWN": "KILL",
+    "RH": "KILL",
+}
+
+partitionMapping = {
+    "6138_caf": "6138",
+    "6138_cat": "6138",
+    "6138_ck": "6138",
+    "6138_ql": "6138",
+    "6138_test": "6138",
+}
+
+
+def renamePartition(partition):
+    return partitionMapping.get(partition, partition)
+
+
+def renameStatus(status):
+    return statusMapping.get(status, status)
+
 
 # partition name that have job limit
 err_white_list = [
@@ -98,6 +124,23 @@ def try3TimesWrapper(func):
         return _return
 
     return wrapper
+
+
+def time_str_to_minutes(time_str):
+    if "-" in time_str:
+        day, time_str = time_str.split("-")
+        day = int(day)
+    else:
+        day = 0
+    time_int = list(map(int, time_str.split(":")))
+    if len(time_int) == 3:
+        hours, minutes, seconds = time_int
+    elif len(time_int) == 2:
+        minutes, seconds = time_int
+        hours = 0
+    else:
+        print(f"Unknown time format: {time_str}")
+    return day * 24 * 60 + hours * 60 + minutes + seconds / 60
 
 
 class server:
@@ -307,55 +350,78 @@ class server:
         self.saveJson(f"{self.hostInfo['workdir']}/jobs/{jobName}", JobInfo)
 
     def getJobStatusFromQueue(self):
-        if not self.hostInfo["resource_manager"]:
-            return []
-        else:
-            jobStatus = []
-            lines = (
-                self.getCommandResponse(self.hostInfo["query"])[0]
-                .strip()
-                .split("\n")[1:]
-            )
-            if self.hostInfo["resource_manager"] == "slurm":
-                # JOBID PARTITION     NAME     USER ST       TIME  NODES NODELIST(REASON)
-                # 109039   compute  PBE_2Mn    bcpan PD       0:00      3 (QOSMaxCpuPerUserLimit)
-                # 104438   compute      MOF     xjwu  R 7-11:29:00      1 c23
-                # 109038   compute  PBE_2Mn    bcpan  R      32:31      3 c[03-05]
-                for line in lines:
-                    parts = line.split()
-                    jobID = parts[0]
-                    status = parts[4]
-                    partition = parts[1]
-                    status = statusMapping.get(status, status)
-                    jobStatus.append(
-                        {
-                            "jobID": jobID,
-                            "status": status,
-                            "partition": partition,
-                        }
-                    )
+        lines = self.getCommandResponse(self.hostInfo["query"])[0].strip().split("\n")
+        group_lines = np.array([i.strip().split() for i in lines]).T
+        tidy_lines = {}
+        for i in group_lines:
+            tidy_lines[str(i[0])] = i[1:].tolist()
+        tidy_lines["NODES"] = np.array(list(map(int, tidy_lines["NODES"])))
+        tidy_lines["TIME"] = np.array(
+            list(map(time_str_to_minutes, tidy_lines["TIME"]))
+        )
+        tidy_lines["ST"] = list(map(renameStatus, tidy_lines["ST"]))
+        tidy_lines["PARTITION"] = list(map(renamePartition, tidy_lines["PARTITION"]))
+        df = pd.DataFrame(tidy_lines)  
+        df.columns = [
+            "jobID",
+            "partition",
+            "NAME",
+            "USER",
+            "status",
+            "TIME",
+            "NODES",
+            "NODELIST",
+        ]
+        return df
+        # if not self.hostInfo["resource_manager"]:
+        #     return []
+        # else:
+        #     jobStatus = []
+        #     lines = (
+        #         self.getCommandResponse(self.hostInfo["query"])[0]
+        #         .strip()
+        #         .split("\n")[1:]
+        #     )
+        #     # if self.hostInfo["resource_manager"] == "slurm":
+        #     # JOBID PARTITION     NAME     USER ST       TIME  NODES NODELIST(REASON)
+        #     # 109039   compute  PBE_2Mn    bcpan PD       0:00      3 (QOSMaxCpuPerUserLimit)
+        #     # 104438   compute      MOF     xjwu  R 7-11:29:00      1 c23
+        #     # 109038   compute  PBE_2Mn    bcpan  R      32:31      3 c[03-05]
+        #     for line in lines:
+        #         parts = line.split()
+        #         jobID = parts[0]
+        #         status = parts[4]
+        #         partition = parts[1]
+        #         status = statusMapping.get(status, status)
+        #         jobStatus.append(
+        #             {
+        #                 "jobID": jobID,
+        #                 "status": status,
+        #                 "partition": partition,
+        #             }
+        #         )
 
-            elif self.hostInfo["resource_manager"] == "lsf":
-                # JOBID    USER    STAT  QUEUE      FROM_HOST   EXEC_HOST   JOB_NAME   SUBMIT_TIME
-                # 5538103  ckduan2 UNKWN smallib    tc4600v3    24*node37   * vasp_gam May  3 02:04
-                # 5538106  ckduan2 RUN   smallib    tc4600v3    24*node274  * vasp_gam May  3 02:11
-                # 5538105  ckduan2 PEND  smallopa   tc4600v3                * vasp_gam May  3 02:09
-                for line in lines:
-                    parts = line.split()
-                    if len(parts) < 3:
-                        continue
-                    jobID = parts[0]
-                    status = parts[2]
-                    partition = parts[3]
-                    status = statusMapping.get(status, status)
-                    jobStatus.append(
-                        {
-                            "jobID": jobID,
-                            "status": status,
-                            "partition": partition,
-                        }
-                    )
-        return jobStatus
+        # elif self.hostInfo["resource_manager"] == "lsf":
+        #     # JOBID    USER    STAT  QUEUE      FROM_HOST   EXEC_HOST   JOB_NAME   SUBMIT_TIME
+        #     # 5538103  ckduan2 UNKWN smallib    tc4600v3    24*node37   * vasp_gam May  3 02:04
+        #     # 5538106  ckduan2 RUN   smallib    tc4600v3    24*node274  * vasp_gam May  3 02:11
+        #     # 5538105  ckduan2 PEND  smallopa   tc4600v3                * vasp_gam May  3 02:09
+        #     for line in lines:
+        #         parts = line.split()
+        #         if len(parts) < 3:
+        #             continue
+        #         jobID = parts[0]
+        #         status = parts[2]
+        #         partition = parts[3]
+        #         status = statusMapping.get(status, status)
+        #         jobStatus.append(
+        #             {
+        #                 "jobID": jobID,
+        #                 "status": status,
+        #                 "partition": partition,
+        #             }
+        #         )
+        # return jobStatus
 
     def getJobStatusFromJson(self):
         hotJobList = self.getHotJobList()
@@ -369,8 +435,8 @@ class server:
         jobStatusGlobally = []
         for serverName in serverDict:
             server_obj = serverDict[serverName]
-            jobStatusGlobally += server_obj.getJobStatusFromQueue()
-        return jobStatusGlobally
+            jobStatusGlobally.append(server_obj.getJobStatusFromQueue())
+        return pd.concat(jobStatusGlobally)
 
     def getJobStatusFromJsonGlobally(self, serverDict):
         jobStatusGlobally = []
@@ -380,54 +446,117 @@ class server:
         return jobStatusGlobally
 
     def getPartitionStatusGlobal(self, serverDict):
-        # jobStatusFromJson = {(job["jobID"], job["partition"]): job["status"] for job in self.getJobStatusFromJsonGlobally(serverDict)}
-        jobStatusFromJson = {}
-        for job in self.getJobStatusFromJsonGlobally(serverDict):
-            partition = job.get("partition", None)
-            if partition == None:
-                continue
-            jobID = job.get("jobID", uuid.uuid4())
-            jobStatusFromJson[(jobID, partition)] = job["status"]
+        jobStatusFromQueue = self.getJobStatusFromQueueGlobally(serverDict)
+        jobStatusFromJson = self.getJobStatusFromJsonGlobally(serverDict)
 
-        jobStatusFromQueue = {
-            (job["jobID"], job["partition"]): job["status"]
-            for job in self.getJobStatusFromQueueGlobally(serverDict)
-        }
-        jobStatusFromJson.update(jobStatusFromQueue)
-        info(jobStatusFromJson)
-        partitionStatusCount = {}
         for job in jobStatusFromJson:
-            jobID, partition = job
-            if partition not in partitionStatusCount:
-                partitionStatusCount[partition] = {}
-            if jobStatusFromJson[job] not in partitionStatusCount[partition]:
-                partitionStatusCount[partition][jobStatusFromJson[job]] = 0
-            partitionStatusCount[partition][jobStatusFromJson[job]] += 1
+            partition = job.get("partition", None)
+            jobID = job.get("jobID", uuid.uuid4())
+            status = job.get("status", None)
+
+            match = jobStatusFromQueue[
+                (jobStatusFromQueue["jobID"] == jobID)
+                & (jobStatusFromQueue["partition"] == partition)
+            ]
+
+            if match.empty:
+                #jobID	partition	NAME	USER	status	TIME	NODES	NODELIST
+                jobStatusFromQueue = pd.concat([jobStatusFromQueue, pd.DataFrame({
+                    "jobID": jobID,
+                    "partition": partition,
+                    "NAME": None,
+                    "USER": None,
+                    "status": status,
+                    "TIME": 0,
+                    "NODES": 1,
+                    "NODELIST": None
+                }, index=[0])])
+
+        info(jobStatusFromQueue)
 
         partitionStatusGlobal = []
-        for partition in self.partitionInfo:
-            if partition not in partitionStatusCount:
-                busy = 0
-            else:
-                NR = partitionStatusCount[partition].get("RUN", 0)
-                NP = partitionStatusCount[partition].get("PEND", 0)
-                NS = partitionStatusCount[partition].get("SUBMIT", 0)
-                NS2 = partitionStatusCount[partition].get("SUBMITTED", 0)
-                busy = (NP + NS + NS2) / (NR + 0.3)
 
-            busy += self.partitionInfo[partition]["bias"]
+        for partition in self.partitionInfo:
+            _df = jobStatusFromQueue[(jobStatusFromQueue['partition']==partition)]
+            is_r = _df["status"] == "RUN"
+            is_pd = _df["status"] == "PEND"
+            is_not_r = _df["status"].isin(["PEND", "SUBMITTED", "SUBMIT"])
+            weighted_pd_count = (is_pd * _df["NODES"]).sum()
+            weighted_r_count = (is_r * _df["NODES"]).sum()
+            weighted_not_r_count = (is_not_r * _df["NODES"]).sum()
+
+            if weighted_pd_count !=0:
+                weighted_pd_count = weighted_not_r_count
+                
+            est_time = (
+                _df["NODES"].dot(_df["TIME"])
+                * 2
+                * weighted_pd_count
+                / (weighted_r_count + 0.01) ** 2
+            )
+
             partitionStatusGlobal.append(
                 {
                     "severName": self.partitionInfo[partition]["host"],
                     "partition": partition,
-                    "busy": busy,
+                    "busy": est_time,
                 }
             )
+
         df = pd.DataFrame(partitionStatusGlobal)
 
         # sort by busy
         df.sort_values(by="busy", inplace=True)
         info(df)
+        
+        # # jobStatusFromJson = {(job["jobID"], job["partition"]): job["status"] for job in self.getJobStatusFromJsonGlobally(serverDict)}
+        # jobStatusFromJson = {}
+        # for job in self.getJobStatusFromJsonGlobally(serverDict):
+        #     partition = job.get("partition", None)
+        #     if partition == None:
+        #         continue
+        #     jobID = job.get("jobID", uuid.uuid4())
+        #     jobStatusFromJson[(jobID, partition)] = job["status"]
+
+        # jobStatusFromQueue = {
+        #     (job["jobID"], job["partition"]): job["status"]
+        #     for job in self.getJobStatusFromQueueGlobally(serverDict)
+        # }
+        # jobStatusFromJson.update(jobStatusFromQueue)
+        # info(jobStatusFromJson)
+        # partitionStatusCount = {}
+        # for job in jobStatusFromJson:
+        #     jobID, partition = job
+        #     if partition not in partitionStatusCount:
+        #         partitionStatusCount[partition] = {}
+        #     if jobStatusFromJson[job] not in partitionStatusCount[partition]:
+        #         partitionStatusCount[partition][jobStatusFromJson[job]] = 0
+        #     partitionStatusCount[partition][jobStatusFromJson[job]] += 1
+
+        # partitionStatusGlobal = []
+        # for partition in self.partitionInfo:
+        #     if partition not in partitionStatusCount:
+        #         busy = 0
+        #     else:
+        #         NR = partitionStatusCount[partition].get("RUN", 0)
+        #         NP = partitionStatusCount[partition].get("PEND", 0)
+        #         NS = partitionStatusCount[partition].get("SUBMIT", 0)
+        #         NS2 = partitionStatusCount[partition].get("SUBMITTED", 0)
+        #         busy = (NP + NS + NS2) / (NR + 0.3)
+
+        #     busy += self.partitionInfo[partition]["bias"]
+        #     partitionStatusGlobal.append(
+        #         {
+        #             "severName": self.partitionInfo[partition]["host"],
+        #             "partition": partition,
+        #             "busy": busy,
+        #         }
+        #     )
+        # df = pd.DataFrame(partitionStatusGlobal)
+
+        # # sort by busy
+        # df.sort_values(by="busy", inplace=True)
+        # info(df)
 
         return df
 
@@ -640,14 +769,23 @@ class server:
 
                 jobStatus = None
                 inQueue = False
-                for i in jobStatusFromQueue:
-                    if (
-                        i["jobID"] == jobInfo["jobID"]
-                        and i["partition"] == jobInfo["partition"]
-                    ):
-                        jobStatus = i["status"]
-                        inQueue = True
-                        break
+                # for i in jobStatusFromQueue:
+                #     if (
+                #         i["jobID"] == jobInfo["jobID"]
+                #         and i["partition"] == jobInfo["partition"]
+                #     ):
+                #         jobStatus = i["status"]
+                #         inQueue = True
+                #         break
+
+                match = jobStatusFromQueue[
+                    (jobStatusFromQueue["jobID"] == jobInfo["jobID"])
+                    & (jobStatusFromQueue["partition"] == jobInfo["partition"])
+                ]
+
+                if not match.empty:
+                    jobStatus = match.iloc[0]["status"]
+                    inQueue = True
 
                 # job finished
                 if not inQueue:

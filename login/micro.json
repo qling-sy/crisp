@@ -10,7 +10,7 @@
         "micro"
     ],
     "resource_manager": "slurm",
-    "query": "squeue -u ckduan",
+    "query": "squeue",
     "partitions": [
         "compute"
     ]
