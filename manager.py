@@ -308,27 +308,29 @@ class server:
         port = tarServer.hostInfo["port"]
         username = tarServer.hostInfo["username"]
         ip = tarServer.hostInfo["ip"]
-        command = f"rsync {'--max-size=100m' if limited else ''} -au -e 'ssh -p {port}' {srcPath} {username}@{ip}:{tarPath}"
+        command = f"rsync {'--max-size=100m' if limited else ''} -au -e 'ssh -p {port}' {srcPath} {username}@{ip}:{tarPath}; "
         command = (
             command.replace("(", r"\(")
             .replace(")", r"\)")
             .replace("[", r"\[")
             .replace("]", r"\]")
         )
+        
+        command *= 3
+
         info(echoStyle(self.hostInfo["name"], command))
         
-        for _ in range(3):
-            try:
-                self.interactiveAuthorizeForRemoteCommand(tarServer, command)
-                success = True
-            except Exception as e:
-                warning(
-                    echoStyle(
-                        self.hostInfo["name"],
-                        f"rsync {tarServer.hostInfo['name']}:{tarPath} failed:\n{e}",
-                    )
+        try:
+            self.interactiveAuthorizeForRemoteCommand(tarServer, command)
+            success = True
+        except Exception as e:
+            warning(
+                echoStyle(
+                    self.hostInfo["name"],
+                    f"rsync {tarServer.hostInfo['name']}:{tarPath} failed:\n{e}",
                 )
-                success = False
+            )
+            success = False
     
         return success
 
