@@ -863,7 +863,7 @@ class server:
             # print current time
             # if self.hostInfo['name'] == "homelab":
             info(echoStyle(self.hostInfo["name"], "Another loop"))
-            await asyncio.sleep(120)
+            await asyncio.sleep(300)
 
 
 class servers:
