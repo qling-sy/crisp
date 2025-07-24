@@ -832,15 +832,15 @@ class server:
 
                 # job running, update files
                 else:
-                    if (
-                        jobInfo["runServerName"] != self.hostInfo["name"]
-                        and jobStatus == "RUN"
-                    ):
-                        runServer.rsync(
-                            f"{jobInfo['runDir']}/*",
-                            self,
-                            f"{jobInfo['submitDir']}",
-                        )
+                    # if (
+                    #     jobInfo["runServerName"] != self.hostInfo["name"]
+                    #     and jobStatus == "RUN"
+                    # ):
+                    #     runServer.rsync(
+                    #         f"{jobInfo['runDir']}/*",
+                    #         self,
+                    #         f"{jobInfo['submitDir']}",
+                    #     )
                     jobInfo["status"] = jobStatus
                     jobInfo["updateTime"] = time.time()
 
