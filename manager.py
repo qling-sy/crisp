@@ -92,7 +92,7 @@ def getResponseInteractive(shellInteractive, command):
         if shellInteractive.recv_ready():
             response = reform_ANSI(shellInteractive.recv(1024).decode(errors="ignore"))
             count = 0
-        elif count > 5 + loop * 2:
+        elif count > 10 + loop * 3:
             break
         else:
             count += 1
@@ -317,7 +317,7 @@ class server:
         )
 
         info(echoStyle(self.hostInfo["name"], command))
-        
+
         try:
             self.interactiveAuthorizeForRemoteCommand(tarServer, command)
             success = True
@@ -329,7 +329,7 @@ class server:
                 )
             )
             success = False
-    
+
         return success
 
     def getJson(self, path):
@@ -363,7 +363,7 @@ class server:
         )
         tidy_lines["ST"] = list(map(renameStatus, tidy_lines["ST"]))
         tidy_lines["PARTITION"] = list(map(renamePartition, tidy_lines["PARTITION"]))
-        df = pd.DataFrame(tidy_lines)  
+        df = pd.DataFrame(tidy_lines)
         df.columns = [
             "jobID",
             "partition",
@@ -462,24 +462,32 @@ class server:
             ]
 
             if match.empty:
-                #jobID	partition	NAME	USER	status	TIME	NODES	NODELIST
-                jobStatusFromQueue = pd.concat([jobStatusFromQueue, pd.DataFrame({
-                    "jobID": jobID,
-                    "partition": partition,
-                    "NAME": None,
-                    "USER": None,
-                    "status": status,
-                    "TIME": 0,
-                    "NODES": 1,
-                    "NODELIST": None
-                }, index=[0])])
+                # jobID	partition	NAME	USER	status	TIME	NODES	NODELIST
+                jobStatusFromQueue = pd.concat(
+                    [
+                        jobStatusFromQueue,
+                        pd.DataFrame(
+                            {
+                                "jobID": jobID,
+                                "partition": partition,
+                                "NAME": None,
+                                "USER": None,
+                                "status": status,
+                                "TIME": 0,
+                                "NODES": 1,
+                                "NODELIST": None,
+                            },
+                            index=[0],
+                        ),
+                    ]
+                )
 
         info(jobStatusFromQueue)
 
         partitionStatusGlobal = []
 
         for partition in self.partitionInfo:
-            _df = jobStatusFromQueue[(jobStatusFromQueue['partition']==partition)]
+            _df = jobStatusFromQueue[(jobStatusFromQueue["partition"] == partition)]
             is_r = _df["status"] == "RUN"
             is_pd = _df["status"] == "PEND"
             is_not_r = _df["status"].isin(["PEND", "SUBMITTED", "SUBMIT"])
@@ -487,9 +495,9 @@ class server:
             weighted_r_count = (is_r * _df["NODES"]).sum()
             weighted_not_r_count = (is_not_r * _df["NODES"]).sum()
 
-            if weighted_pd_count !=0:
+            if weighted_pd_count != 0:
                 weighted_pd_count = weighted_not_r_count
-                
+
             est_time = (
                 _df["NODES"].dot(_df["TIME"])
                 * 2
@@ -510,7 +518,7 @@ class server:
         # sort by busy
         df.sort_values(by="busy", inplace=True)
         info(df)
-        
+
         # # jobStatusFromJson = {(job["jobID"], job["partition"]): job["status"] for job in self.getJobStatusFromJsonGlobally(serverDict)}
         # jobStatusFromJson = {}
         # for job in self.getJobStatusFromJsonGlobally(serverDict):
