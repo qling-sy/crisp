@@ -315,8 +315,6 @@ class server:
             .replace("[", r"\[")
             .replace("]", r"\]")
         )
-        
-        command *= 3
 
         info(echoStyle(self.hostInfo["name"], command))
         
