@@ -7,4 +7,4 @@
 ulimit -s unlimited
 [[ -s CONTCAR ]] && [[ CONTCAR -nt POSCAR ]] && mv POSCAR POSCAR.old && cp CONTCAR POSCAR
 dos2unix POSCAR
-singularity exec /mnt/shared/vasp_6.5.sif mpirun /opt/vasp.6.5.0/bin/$vasp_exe
+singularity exec /mnt/shared/vasp_latest.sif mpirun /opt/vasp.6.5.1/bin/$vasp_exe

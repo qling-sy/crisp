@@ -92,7 +92,7 @@ def getResponseInteractive(shellInteractive, command):
         if shellInteractive.recv_ready():
             response = reform_ANSI(shellInteractive.recv(1024).decode(errors="ignore"))
             count = 0
-        elif count > 10 + loop * 3:
+        elif count > 20 + loop * 3:
             break
         else:
             count += 1
@@ -294,7 +294,7 @@ class server:
                 )
         shellInteractive.close()
 
-    def rsync(self, srcPath, tarServer, tarPath, limited=True):
+    def rsync(self, srcPath, tarServer, tarPath, limited=False):
         if self.hostInfo["name"] == tarServer.hostInfo["name"]:
             return True
 
@@ -308,7 +308,7 @@ class server:
         port = tarServer.hostInfo["port"]
         username = tarServer.hostInfo["username"]
         ip = tarServer.hostInfo["ip"]
-        command = f"rsync {'--max-size=100m' if limited else ''} -au -e 'ssh -p {port}' {srcPath} {username}@{ip}:{tarPath}; "
+        command = f"rsync {'--max-size=100m' if limited else ''} -auv -e 'ssh -p {port}' {srcPath} {username}@{ip}:{tarPath}; "
         command = (
             command.replace("(", r"\(")
             .replace(")", r"\)")
@@ -621,7 +621,6 @@ class server:
                 f"{jobInfo['submitDir']}/*",
                 runServer,
                 f"{jobInfo['runDir']}",
-                limited=("large" not in jobInfo["tags"]),
             )
         else:
             success = True
