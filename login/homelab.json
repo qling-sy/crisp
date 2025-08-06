@@ -2,7 +2,7 @@
     "name": "homelab",
     "ip": "114.214.205.5",
     "username": "duguex",
-    "password": "zaqwsx",
+    "password": "__main__(Root2025)",
     "port": 7742,
     "totp_secret": null,
     "workdir": "/mnt/shared/rc-tmp",
