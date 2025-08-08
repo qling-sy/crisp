@@ -92,7 +92,7 @@ def getResponseInteractive(shellInteractive, command):
         if shellInteractive.recv_ready():
             response = reform_ANSI(shellInteractive.recv(1024).decode(errors="ignore"))
             count = 0
-        elif count > 20 + loop * 3:
+        elif count > 5 + loop*2:
             break
         else:
             count += 1
