@@ -514,7 +514,8 @@ def rerun(tags, submitDir):
     elif os.path.exists(f"{rcTmpPath}/jsonPathClassified.json"):
         print("Updating job status ...")
         jsonPathClassified = json.load(open(f"{rcTmpPath}/jsonPathClassified.json"))
-        for reason in ["failed 未知错误", "partly 离子步未收敛", "miss 未找到vasprun.xml"]:
+        # for reason in ["failed 未知错误", "partly 离子步未收敛", "miss 未找到vasprun.xml"]:
+        for reason in ["partly 离子步未收敛"]:
             if reason in jsonPathClassified:
                 jsonPathList += jsonPathClassified[reason]
     else:
