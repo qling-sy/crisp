@@ -117,7 +117,16 @@ def read_zfs_path(path):
     out = modified_Outcar(f"{path}/OUTCAR")
     out.read_energy()
     out.read_force()
-    pos = Structure.from_file(f"{path}/CONTCAR")
+    
+    # 优先读取CONTCAR，如果不存在则读取POSCAR并给出警告
+    contcar_path = f"{path}/CONTCAR"
+    poscar_path = f"{path}/POSCAR"
+    
+    if os.path.exists(contcar_path):
+        pos = Structure.from_file(contcar_path)
+    else:
+        print(f"Warning: CONTCAR not found in {path}, using POSCAR instead")
+        pos = Structure.from_file(poscar_path)
 
     _data =  {
         "path":path,
@@ -211,11 +220,11 @@ if __name__=="__main__":
         #     continue
         
         if os.path.isdir(i):
-            try:
-                # xdat = Xdatcar(f"{i}/XDATCAR")
-                total_data.append(read_zfs_path(i))
-            except Exception as e:
-                print(f"prase failed in {i}")
+            # try:
+            # xdat = Xdatcar(f"{i}/XDATCAR")
+            total_data.append(read_zfs_path(i))
+            # except Exception as e:
+            #    print(f"prase failed in {i}")
 
     with open("data.json", "w") as json_file:
         json.dump(total_data, json_file)
