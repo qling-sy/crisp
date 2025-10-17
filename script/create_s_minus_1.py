@@ -70,14 +70,17 @@ def create_calculation_dir(dir_name, nupdown_original, nelect_original, swap_fer
     # 计算新的参数值
     nupdown_new = nupdown_original - 2
     nelect_half = int(nelect_original / 2)
-    
+    AMIX=0.4
+    BMIX=0.1
+    AMIX_MAG=0.4
+    BMIX_MAG=1.0
     # 基本参数设置
     incar.update({
         'ALGO': 'All',
-        'AMIX': 0.1,
-        'AMIX_MAG': 1.5,
-        'BMIX': 0.001,
-        'BMIX_MAG': 1.5,
+        'AMIX': AMIX,
+        'AMIX_MAG': AMIX_MAG,
+        'BMIX': BMIX,
+        'BMIX_MAG': BMIX_MAG,
         'LDMATRIX': True,
         'NELM': 200,
         'NSW': 0,
