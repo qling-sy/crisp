@@ -89,7 +89,7 @@ def read_zfs_from_directory(directory):
         return None
 
 def find_directory_groups(directories):
-    """识别目录组：处理当前目录和子目录的情况"""
+    """识别目录组:处理当前目录和子目录的情况"""
     groups = {}
     
     
@@ -118,9 +118,42 @@ def find_directory_groups(directories):
     
     return groups
 
+def find_directory_pair(directories):
+    pairs = {}
+
+    for directory in directories:
+        s_plus = f"{directory}/s+" if f"{directory}/s+" in directories else None
+        s_minus = f"{directory}/s-" if f"{directory}/s-" in directories else None
+        
+        if s_plus and s_minus:
+            pairs[directory] = {
+                's_plus': s_plus,
+                's_minus': s_minus
+            }
+    
+    return pairs
+
+def calculate_average_zfs(s_plus_zfs, s_minus_zfs):
+    """计算平均的ZFS张量:(s+ + s-)/2"""
+    s_plus_matrix = np.array(s_plus_zfs['zfs_matrix'])
+    s_minus_matrix = np.array(s_minus_zfs['zfs_matrix'])
+    
+    # 计算修正张量
+    average_s_matrix = (s_plus_matrix + s_minus_matrix) * .5
+    
+    # 计算平均张量的特征值
+    average_eigenvalues, average_eigenvectors = np.linalg.eig(average_s_matrix)
+    
+    return {
+        'average_matrix': average_s_matrix.tolist(),
+        'average_components': matrix_to_tensor(average_s_matrix.tolist()),
+        'average_eigenvalues': average_eigenvalues.tolist(),
+        'average_eigenvectors': average_eigenvectors.tolist()
+    }
+
 
 def calculate_corrected_zfs(main_zfs, s_plus_zfs, s_minus_zfs):
-    """计算修正的ZFS张量：主目录 - (s+ + s-)/2"""
+    """计算修正的ZFS张量:主目录 - (s+ + s-)/2"""
     main_matrix = np.array(main_zfs['zfs_matrix'])
     s_plus_matrix = np.array(s_plus_zfs['zfs_matrix'])
     s_minus_matrix = np.array(s_minus_zfs['zfs_matrix'])
@@ -189,7 +222,7 @@ def print_zfs_comparison(group_name, main_zfs, s_plus_zfs, s_minus_zfs, correcte
     print()
 
 def main():
-    """主函数：处理目录组并计算修正ZFS"""
+    """主函数:处理目录组并计算修正ZFS"""
     print("🔍 扫描ZFS数据并识别目录组")
     print("=" * 80)
     
@@ -266,6 +299,34 @@ def main():
     
     print(f"💾 修正ZFS数据已保存到: {output_file}")
     print(f"✅ 成功处理 {len(results)} 个目录组")
+
+    results = []
+
+    for pair_name, pair_dirs in directory_groups.items():
+        s_plus_dir = pair_dirs['s_plus']
+        s_minus_dir = pair_dirs['s_minus']
+        
+        if (s_plus_dir in zfs_data_dict and 
+            s_minus_dir in zfs_data_dict):
+            
+            s_plus_zfs = zfs_data_dict[s_plus_dir]
+            s_minus_zfs = zfs_data_dict[s_minus_dir]
+            
+            # 计算修正ZFS
+            average_data = calculate_average_zfs(s_plus_zfs, s_minus_zfs)
+            
+            # 保存结果
+            pair_result = {
+                'pair_name': pair_name,
+                's_plus_directory': s_plus_zfs,
+                's_minus_directory': s_minus_zfs,
+                'average_zfs': average_data
+            }
+            results.append(pair_result)
+
+    output_file = "average_zfs_pairs.json"
+    with open(output_file, "w") as f:
+        json.dump(results, f, indent=2)
 
 if __name__ == "__main__":
     main()
