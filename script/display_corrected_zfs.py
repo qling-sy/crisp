@@ -6,6 +6,7 @@ import os
 import numpy as np
 from pymatgen.io.vasp import Outcar
 from pymatgen.core import Structure
+import re
 
 class ZFS_Outcar(Outcar):
     """专门用于读取ZFS性质的Outcar子类"""
@@ -45,16 +46,7 @@ def tensor_to_matrix(tensor_components):
         [tensor_components[4], tensor_components[5], tensor_components[2]]
     ]
 
-def matrix_to_tensor(matrix):
-    """将3x3矩阵转换回张量分量形式"""
-    return [
-        matrix[0][0],  # D_xx
-        matrix[1][1],  # D_yy
-        matrix[2][2],  # D_zz
-        matrix[0][1],  # D_xy
-        matrix[0][2],  # D_xz
-        matrix[1][2]   # D_yz
-    ]
+
 
 def read_zfs_from_directory(directory):
     """从单个目录读取ZFS数据"""
@@ -71,15 +63,9 @@ def read_zfs_from_directory(directory):
             zfs_tensor = outcar.data["zero_field_splitting"]
             zfs_matrix = tensor_to_matrix(zfs_tensor)
             
-            # 计算特征值和特征向量
-            eigenvalues, eigenvectors = np.linalg.eig(zfs_matrix)
-            
             return {
                 "directory": directory,
                 "zfs_matrix": zfs_matrix,
-                "zfs_components": zfs_tensor,
-                "eigenvalues": eigenvalues.tolist(),
-                "eigenvectors": eigenvectors.tolist()
             }
         else:
             return None
@@ -87,6 +73,9 @@ def read_zfs_from_directory(directory):
     except Exception as e:
         print(f"读取 {directory} 时出错: {e}")
         return None
+
+# # 计算特征值和特征向量
+# eigenvalues, eigenvectors = np.linalg.eig(zfs_matrix)
 
 def find_directory_groups(directories):
     """识别目录组:处理当前目录和子目录的情况"""
@@ -121,15 +110,19 @@ def find_directory_groups(directories):
 def find_directory_pair(directories):
     pairs = {}
 
+    # 提取前缀和对应的 s+ s- 对
+    pattern = r'^(\d+)/s([+-])$'
+
     for directory in directories:
-        s_plus = f"{directory}/s+" if f"{directory}/s+" in directories else None
-        s_minus = f"{directory}/s-" if f"{directory}/s-" in directories else None
-        
-        if s_plus and s_minus:
-            pairs[directory] = {
-                's_plus': s_plus,
-                's_minus': s_minus
-            }
+        match = re.match(pattern, directory)
+        if match:
+            prefix = match.group(1)
+            sign = match.group(2)
+            if prefix not in pairs:
+                pairs[prefix] = {'s+': None, 's-': None}
+            pairs[prefix][f's{sign}'] = directory
+
+    print(pairs)
     
     return pairs
 
@@ -141,15 +134,7 @@ def calculate_average_zfs(s_plus_zfs, s_minus_zfs):
     # 计算修正张量
     average_s_matrix = (s_plus_matrix + s_minus_matrix) * .5
     
-    # 计算平均张量的特征值
-    average_eigenvalues, average_eigenvectors = np.linalg.eig(average_s_matrix)
-    
-    return {
-        'average_matrix': average_s_matrix.tolist(),
-        'average_components': matrix_to_tensor(average_s_matrix.tolist()),
-        'average_eigenvalues': average_eigenvalues.tolist(),
-        'average_eigenvectors': average_eigenvectors.tolist()
-    }
+    return average_s_matrix.tolist()
 
 
 def calculate_corrected_zfs(main_zfs, s_plus_zfs, s_minus_zfs):
@@ -167,10 +152,7 @@ def calculate_corrected_zfs(main_zfs, s_plus_zfs, s_minus_zfs):
     
     return {
         'corrected_matrix': corrected_matrix.tolist(),
-        'corrected_components': matrix_to_tensor(corrected_matrix.tolist()),
         'corrected_eigenvalues': corrected_eigenvalues.tolist(),
-        'corrected_eigenvectors': corrected_eigenvectors.tolist(),
-        'average_s_matrix': average_s_matrix.tolist()
     }
 
 def print_zfs_comparison(group_name, main_zfs, s_plus_zfs, s_minus_zfs, corrected_data):
@@ -178,24 +160,6 @@ def print_zfs_comparison(group_name, main_zfs, s_plus_zfs, s_minus_zfs, correcte
     print("=" * 100)
     print(f"📁 目录组: {group_name}")
     print("=" * 100)
-    
-    def print_tensor_info(label, zfs_data, indent=""):
-        matrix = np.array(zfs_data['zfs_matrix'])
-        eigenvalues = np.array(zfs_data['eigenvalues'])
-        
-        print(f"{indent}{label}:")
-        print(f"{indent}  张量矩阵 (MHz):")
-        for i, row in enumerate(matrix):
-            print(f"{indent}    [{row[0]:>12.6f}  {row[1]:>12.6f}  {row[2]:>12.6f}]")
-        
-        print(f"{indent}  特征值 (MHz): {eigenvalues[0]:.6f}, {eigenvalues[1]:.6f}, {eigenvalues[2]:.6f}")
-        print(f"{indent}  迹: {np.trace(matrix):.6f} MHz")
-        print()
-    
-    # 打印原始数据
-    print_tensor_info("主目录", main_zfs)
-    print_tensor_info("s+ 目录", s_plus_zfs, "  ")
-    print_tensor_info("s- 目录", s_minus_zfs, "  ")
     
     # 打印修正结果
     print("🔧 修正后的ZFS张量 (主目录 - (s+ + s-)/2):")
@@ -207,7 +171,6 @@ def print_zfs_comparison(group_name, main_zfs, s_plus_zfs, s_minus_zfs, correcte
         print(f"    [{row[0]:>12.6f}  {row[1]:>12.6f}  {row[2]:>12.6f}]")
     
     print(f"  修正特征值 (MHz): {corrected_eigenvalues[0]:.6f}, {corrected_eigenvalues[1]:.6f}, {corrected_eigenvalues[2]:.6f}")
-    print(f"  修正迹: {np.trace(corrected_matrix):.6f} MHz")
     
     # 计算D和E参数
     sorted_eigenvalues = np.sort(corrected_eigenvalues)
@@ -300,11 +263,17 @@ def main():
     print(f"💾 修正ZFS数据已保存到: {output_file}")
     print(f"✅ 成功处理 {len(results)} 个目录组")
 
+    print(list(zfs_data_dict.keys()))
+
+    directory_pairs = find_directory_pair(list(zfs_data_dict.keys()))
+
+    print(f"🔍 找到 {len(directory_pairs)} 个完整的目录对")
+
     results = []
 
-    for pair_name, pair_dirs in directory_groups.items():
-        s_plus_dir = pair_dirs['s_plus']
-        s_minus_dir = pair_dirs['s_minus']
+    for pair_name, pair_dirs in directory_pairs.items():
+        s_plus_dir = pair_dirs['s+']
+        s_minus_dir = pair_dirs['s-']
         
         if (s_plus_dir in zfs_data_dict and 
             s_minus_dir in zfs_data_dict):
