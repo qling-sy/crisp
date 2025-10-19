@@ -76,10 +76,10 @@ def create_calculation_dir(
     # 计算新的参数值
     nupdown_new = nupdown_original - 2
     nelect_half = int(nelect_original / 2)
-    AMIX = 0.4
-    BMIX = 0.1
-    AMIX_MAG = 0.4
-    BMIX_MAG = 1.0
+    AMIX = 0.02
+    BMIX = 0.001
+    AMIX_MAG = 0.8
+    BMIX_MAG = 0.8
     # 基本参数设置
     incar.update(
         {
