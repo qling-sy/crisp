@@ -131,6 +131,26 @@ def print_zfs_comparison(group_name, main_zfs, s_plus_zfs, s_minus_zfs, correcte
     print("=" * 100)
     print(f"📁 目录组: {group_name}")
     print("=" * 100)
+
+    # 打印主目录ZFS
+    print("🔍 主目录ZFS张量 (MHz):")
+    main_matrix = np.array(main_zfs['zfs_matrix'])
+    for i, row in enumerate(main_matrix):
+        print(f"    [{row[0]:>12.6f}  {row[1]:>12.6f}  {row[2]:>12.6f}]")
+    
+    # 打印主目录ZFS的特征值
+    print("  主目录ZFS特征值 (MHz):")
+    main_eigenvalues, _ = np.linalg.eig(main_matrix)
+    print(f"    {main_eigenvalues[0]:.6f}, {main_eigenvalues[1]:.6f}, {main_eigenvalues[2]:.6f}")
+
+    # 主目录 D E
+
+    sorted_main_eigenvalues = np.sort(main_eigenvalues)
+    D = 1.5 * sorted_main_eigenvalues[2]  # D = 3/2 * D_zz
+    E = 0.5 * (sorted_main_eigenvalues[1] - sorted_main_eigenvalues[0])  # E = (D_xx - D_yy)/2
+    
+    print(f"  主目录D参数: {D:.6f} MHz")
+    print(f"  主目录E参数: {E:.6f} MHz")
     
     # 打印修正结果
     print("🔧 修正后的ZFS张量 (主目录 - (s+ + s-)/2):")
@@ -150,8 +170,6 @@ def print_zfs_comparison(group_name, main_zfs, s_plus_zfs, s_minus_zfs, correcte
     
     print(f"  修正D参数: {D:.6f} MHz")
     print(f"  修正E参数: {E:.6f} MHz")
-    if abs(D) > 1e-10:
-        print(f"  修正E/D比值: {E/D:.6f}")
     
     print()
 
