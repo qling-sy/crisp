@@ -6,6 +6,7 @@ import re
 from pymatgen.io.vasp import Incar
 import subprocess
 import sys
+import numpy as np
 
 # 要复制的文件列表
 files_to_copy = ["INCAR", "POSCAR", "POTCAR", "KPOINTS", "CHGCAR", "WAVECAR"]
@@ -94,6 +95,7 @@ def create_calculation_dir(
             "NUPDOWN": nupdown_new,
         }
     )
+    incar.pop("NUPDOWN")
 
     # 设置FERWE和FERDO
     if swap_fermi:
@@ -115,7 +117,7 @@ def run_vasp():
     """运行VASP计算"""
     current_dir = os.getcwd()
     for path in os.listdir(current_dir):
-        if path.startswith("s+_") or path.startswith("s-_"):
+        if path.startswith("s+") or path.startswith("s-"):
             print(f"进入目录: {path}")
             os.chdir(path)
             print("执行 run_vasp.py")
@@ -138,9 +140,13 @@ def main():
     print(f"使用参数: NELECT = {nelect_original}, NUPDOWN = {nupdown_original}")
     print("=" * 50)
 
-    for i in np.arange(0, 1, 0.1):
-        create_calculation_dir(f"s+_{i:.1f}", nupdown_original, nelect_original, change_occ=i, swap_fermi=False)
-        create_calculation_dir(f"s-_{i:.1f}", nupdown_original, nelect_original, change_occ=i, swap_fermi=True)
+    # for i in np.arange(0, 1, 0.1):
+    #     create_calculation_dir(f"s+_{i:.1f}", nupdown_original, nelect_original, change_occ=i, swap_fermi=False)
+    #     create_calculation_dir(f"s-_{i:.1f}", nupdown_original, nelect_original, change_occ=i, swap_fermi=True)
+
+    # only 0.5
+    create_calculation_dir(f"s+", nupdown_original, nelect_original, change_occ=0.5, swap_fermi=False)
+    create_calculation_dir(f"s-", nupdown_original, nelect_original, change_occ=0.5, swap_fermi=True)
 
     # 运行VASP计算
     print("\n" + "=" * 50)

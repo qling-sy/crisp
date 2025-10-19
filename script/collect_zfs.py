@@ -61,10 +61,7 @@ def read_zfs_from_directory(directory):
             zfs_tensor = outcar.data["zero_field_splitting"]
             zfs_matrix = tensor_to_matrix(zfs_tensor)
             
-            return {
-                "directory": directory,
-                "zfs_matrix": zfs_matrix,
-            }
+            return zfs_matrix
         else:
             return None
         
@@ -97,11 +94,16 @@ def main():
         data = read_zfs_from_directory(directory)
         if data:
             zfs_data_dict[directory] = data
-    
+
+    directories = []
+    zfs_list = []
+    for directory, zfs_matrix in zfs_data_dict.items():
+        directories.append(directory)
+        zfs_list.append(zfs_matrix)
 
     output_file = "zfs_data.json"
     with open(output_file, "w") as f:
-        json.dump(zfs_data_dict, f, indent=2)
+        json.dump({"directories": directories, "zfs_list": zfs_list}, f)
 
 if __name__ == "__main__":
     main()

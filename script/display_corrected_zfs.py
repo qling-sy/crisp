@@ -107,35 +107,6 @@ def find_directory_groups(directories):
     
     return groups
 
-def find_directory_pair(directories):
-    pairs = {}
-
-    # 提取前缀和对应的 s+ s- 对
-    pattern = r'^(\d+)/s([+-])$'
-
-    for directory in directories:
-        match = re.match(pattern, directory)
-        if match:
-            prefix = match.group(1)
-            sign = match.group(2)
-            if prefix not in pairs:
-                pairs[prefix] = {'s+': None, 's-': None}
-            pairs[prefix][f's{sign}'] = directory
-
-    print(pairs)
-    
-    return pairs
-
-def calculate_average_zfs(s_plus_zfs, s_minus_zfs):
-    """计算平均的ZFS张量:(s+ + s-)/2"""
-    s_plus_matrix = np.array(s_plus_zfs['zfs_matrix'])
-    s_minus_matrix = np.array(s_minus_zfs['zfs_matrix'])
-    
-    # 计算修正张量
-    average_s_matrix = (s_plus_matrix + s_minus_matrix) * .5
-    
-    return average_s_matrix.tolist()
-
 
 def calculate_corrected_zfs(main_zfs, s_plus_zfs, s_minus_zfs):
     """计算修正的ZFS张量:主目录 - (s+ + s-)/2"""
@@ -216,7 +187,7 @@ def main():
     print(f"🔍 找到 {len(directory_groups)} 个完整的目录组")
     
     if not directory_groups:
-        print("❌ 未找到完整的目录组（主目录 + s+ + s-）")
+        print("❌ 未找到完整的目录组(主目录 + s+ + s-)")
         return
     
     # 处理每个目录组
@@ -262,40 +233,6 @@ def main():
     
     print(f"💾 修正ZFS数据已保存到: {output_file}")
     print(f"✅ 成功处理 {len(results)} 个目录组")
-
-    print(list(zfs_data_dict.keys()))
-
-    directory_pairs = find_directory_pair(list(zfs_data_dict.keys()))
-
-    print(f"🔍 找到 {len(directory_pairs)} 个完整的目录对")
-
-    results = []
-
-    for pair_name, pair_dirs in directory_pairs.items():
-        s_plus_dir = pair_dirs['s+']
-        s_minus_dir = pair_dirs['s-']
-        
-        if (s_plus_dir in zfs_data_dict and 
-            s_minus_dir in zfs_data_dict):
-            
-            s_plus_zfs = zfs_data_dict[s_plus_dir]
-            s_minus_zfs = zfs_data_dict[s_minus_dir]
-            
-            # 计算修正ZFS
-            average_data = calculate_average_zfs(s_plus_zfs, s_minus_zfs)
-            
-            # 保存结果
-            pair_result = {
-                'pair_name': pair_name,
-                's_plus_directory': s_plus_zfs,
-                's_minus_directory': s_minus_zfs,
-                'average_zfs': average_data
-            }
-            results.append(pair_result)
-
-    output_file = "average_zfs_pairs.json"
-    with open(output_file, "w") as f:
-        json.dump(results, f, indent=2)
 
 if __name__ == "__main__":
     main()
