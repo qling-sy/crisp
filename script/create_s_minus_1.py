@@ -145,8 +145,8 @@ def main():
     #     create_calculation_dir(f"s-_{i:.1f}", nupdown_original, nelect_original, change_occ=i, swap_fermi=True)
 
     # only 0.5
-    create_calculation_dir(f"s+", nupdown_original, nelect_original, change_occ=0.5, swap_fermi=False)
-    create_calculation_dir(f"s-", nupdown_original, nelect_original, change_occ=0.5, swap_fermi=True)
+    create_calculation_dir(f"s+", nupdown_original, nelect_original, change_occ=0.25, swap_fermi=False)
+    create_calculation_dir(f"s-", nupdown_original, nelect_original, change_occ=0.25, swap_fermi=True)
 
     # 运行VASP计算
     print("\n" + "=" * 50)
