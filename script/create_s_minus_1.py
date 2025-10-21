@@ -140,13 +140,13 @@ def main():
     print(f"使用参数: NELECT = {nelect_original}, NUPDOWN = {nupdown_original}")
     print("=" * 50)
 
-    # for i in np.arange(0, 1, 0.1):
-    #     create_calculation_dir(f"s+_{i:.1f}", nupdown_original, nelect_original, change_occ=i, swap_fermi=False)
-    #     create_calculation_dir(f"s-_{i:.1f}", nupdown_original, nelect_original, change_occ=i, swap_fermi=True)
+    for i in np.arange(0, 1, 0.1):
+        create_calculation_dir(f"s+_{i:.1f}", nupdown_original, nelect_original, change_occ=i, swap_fermi=False)
+        create_calculation_dir(f"s-_{i:.1f}", nupdown_original, nelect_original, change_occ=i, swap_fermi=True)
 
-    # only 0.5
-    create_calculation_dir(f"s+", nupdown_original, nelect_original, change_occ=0.25, swap_fermi=False)
-    create_calculation_dir(f"s-", nupdown_original, nelect_original, change_occ=0.25, swap_fermi=True)
+    # # only 0.5
+    # create_calculation_dir(f"s+", nupdown_original, nelect_original, change_occ=0.25, swap_fermi=False)
+    # create_calculation_dir(f"s-", nupdown_original, nelect_original, change_occ=0.25, swap_fermi=True)
 
     # 运行VASP计算
     print("\n" + "=" * 50)
