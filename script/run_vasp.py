@@ -114,7 +114,7 @@ def run_vasp_calculation():
     # """
 
     if os.path.exists("INCAR_2"):
-        slurm_script = """#!/bin/bash
+        slurm_script = f"""#!/bin/bash
     #SBATCH -p {partition}
     #SBATCH -n {ntasks}
     #SBATCH -N 1
@@ -127,8 +127,7 @@ def run_vasp_calculation():
     singularity exec {SIF_PATH} mpirun {VASP_PATH}{vasp_exec}
     """
     else:
-        
-        slurm_script = """#!/bin/bash
+        slurm_script = f"""#!/bin/bash
     #SBATCH -p {partition}
     #SBATCH -n {ntasks}
     #SBATCH -N 1
@@ -138,10 +137,6 @@ def run_vasp_calculation():
     dos2unix POSCAR
     singularity exec {SIF_PATH} mpirun {VASP_PATH}{vasp_exec}
     """
-
-    slurm_script = slurm_script.format(
-        partition=partition, ntasks=ntasks, vasp_exec=vasp_exec
-    )
 
     # Write SLURM script to file
     with open("run_vasp.sh", "w") as f:
