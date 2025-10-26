@@ -9,8 +9,8 @@ import sys
 import numpy as np
 
 # 要复制的文件列表
-files_to_copy = ["INCAR", "POSCAR", "POTCAR", "KPOINTS", "CHGCAR", "WAVECAR"]
-
+# files_to_copy = ["INCAR", "POSCAR", "POTCAR", "KPOINTS", "CHGCAR", "WAVECAR"]
+files_to_copy = ["INCAR", "POSCAR", "POTCAR", "KPOINTS"]
 
 def get_electrons_from_outcar():
     """从OUTCAR读取电子数"""
