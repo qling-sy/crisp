@@ -106,11 +106,11 @@ def create_calculation_dir(
 
     # 设置FERWE和FERDO
     if swap_fermi:
-        incar["FERWE"] = f"{nelect_half-1:.2f}*1 1 {1-change_occ:.2f} 5000*0"
-        incar["FERDO"] = f"{nelect_half-1:.2f}*1 0 {change_occ:.2f} 5000*0"
+        incar["FERWE"] = f"{nelect_half-1}*1 1 {1-change_occ:.2f} 5000*0"
+        incar["FERDO"] = f"{nelect_half-1}*1 0 {change_occ:.2f} 5000*0"
     else:
-        incar["FERWE"] = f"{nelect_half-1:.2f}*1 {1-change_occ:.2f} 1 5000*0"
-        incar["FERDO"] = f"{nelect_half-1:.2f}*1 {change_occ:.2f} 0 5000*0"
+        incar["FERWE"] = f"{nelect_half-1}*1 {1-change_occ:.2f} 1 5000*0"
+        incar["FERDO"] = f"{nelect_half-1}*1 {change_occ:.2f} 0 5000*0"
 
     # 写入新的INCAR
     incar.write_file(incar_path)
