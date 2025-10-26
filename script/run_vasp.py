@@ -115,28 +115,28 @@ def run_vasp_calculation():
 
     if os.path.exists("INCAR_2"):
         slurm_script = f"""#!/bin/bash
-    #SBATCH -p {partition}
-    #SBATCH -n {ntasks}
-    #SBATCH -N 1
-    #SBATCH -o %j.log
-    #SBATCH --threads-per-core=1
-    ulimit -s unlimited
-    dos2unix POSCAR
-    singularity exec {SIF_PATH} mpirun {VASP_PATH}{vasp_exec}
-    cp INCAR_2 INCAR
-    singularity exec {SIF_PATH} mpirun {VASP_PATH}{vasp_exec}
-    """
+#SBATCH -p {partition}
+#SBATCH -n {ntasks}
+#SBATCH -N 1
+#SBATCH -o %j.log
+#SBATCH --threads-per-core=1
+ulimit -s unlimited
+dos2unix POSCAR
+singularity exec {SIF_PATH} mpirun {VASP_PATH}{vasp_exec}
+cp INCAR_2 INCAR
+singularity exec {SIF_PATH} mpirun {VASP_PATH}{vasp_exec}
+"""
     else:
         slurm_script = f"""#!/bin/bash
-    #SBATCH -p {partition}
-    #SBATCH -n {ntasks}
-    #SBATCH -N 1
-    #SBATCH -o %j.log
-    #SBATCH --threads-per-core=1
-    ulimit -s unlimited
-    dos2unix POSCAR
-    singularity exec {SIF_PATH} mpirun {VASP_PATH}{vasp_exec}
-    """
+#SBATCH -p {partition}
+#SBATCH -n {ntasks}
+#SBATCH -N 1
+#SBATCH -o %j.log
+#SBATCH --threads-per-core=1
+ulimit -s unlimited
+dos2unix POSCAR
+singularity exec {SIF_PATH} mpirun {VASP_PATH}{vasp_exec}
+"""
 
     # Write SLURM script to file
     with open("run_vasp.sh", "w") as f:

@@ -12,6 +12,7 @@ import numpy as np
 # files_to_copy = ["INCAR", "POSCAR", "POTCAR", "KPOINTS", "CHGCAR", "WAVECAR"]
 files_to_copy = ["INCAR", "POSCAR", "POTCAR", "KPOINTS"]
 
+
 def get_electrons_from_outcar():
     """从OUTCAR读取电子数"""
     if not os.path.exists("OUTCAR"):
@@ -99,18 +100,17 @@ def create_calculation_dir(
             "LDMATRIX": False,
             "LCHARG": True,
             "LWAVE": True,
-
         }
     )
     incar.pop("NUPDOWN")
 
     # 设置FERWE和FERDO
     if swap_fermi:
-        incar["FERWE"] = f"{nelect_half-1}*1 1 {1-change_occ} 5000*0"
-        incar["FERDO"] = f"{nelect_half-1}*1 0 {change_occ} 5000*0"
+        incar["FERWE"] = f"{nelect_half-1:.2f}*1 1 {1-change_occ:.2f} 5000*0"
+        incar["FERDO"] = f"{nelect_half-1:.2f}*1 0 {change_occ:.2f} 5000*0"
     else:
-        incar["FERWE"] = f"{nelect_half-1}*1 {1-change_occ} 1 5000*0"
-        incar["FERDO"] = f"{nelect_half-1}*1 {change_occ} 0 5000*0"
+        incar["FERWE"] = f"{nelect_half-1:.2f}*1 {1-change_occ:.2f} 1 5000*0"
+        incar["FERDO"] = f"{nelect_half-1:.2f}*1 {change_occ:.2f} 0 5000*0"
 
     # 写入新的INCAR
     incar.write_file(incar_path)
@@ -158,8 +158,20 @@ def main():
     print("=" * 50)
 
     for i in np.arange(0, 1.01, 0.1):
-        create_calculation_dir(f"s+_{i:.1f}", nupdown_original, nelect_original, change_occ=i, swap_fermi=False)
-        create_calculation_dir(f"s-_{i:.1f}", nupdown_original, nelect_original, change_occ=i, swap_fermi=True)
+        create_calculation_dir(
+            f"s+_{i:.1f}",
+            nupdown_original,
+            nelect_original,
+            change_occ=i,
+            swap_fermi=False,
+        )
+        create_calculation_dir(
+            f"s-_{i:.1f}",
+            nupdown_original,
+            nelect_original,
+            change_occ=i,
+            swap_fermi=True,
+        )
 
     # # only 0.5
     # create_calculation_dir(f"s+", nupdown_original, nelect_original, change_occ=0.25, swap_fermi=False)
