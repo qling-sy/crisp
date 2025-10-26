@@ -62,65 +62,104 @@ DEFAULT_NTASKS = 40
 DEFAULT_PARTITION = "6138"
 DEFAULT_NCORE = 4
 
+
 # Function to determine VASP executable type
 # Based on the logic from type.py
 def get_vasp_exec_type():
     incar = Incar.from_file("INCAR")
     kpoints = Kpoints.from_file("KPOINTS")
-    
+
     if incar.get("LNONCOLLINEAR", False) or incar.get("LSORBIT", False):
         return "vasp_ncl"
-    elif (kpoints.style.name == "Gamma" and 
-          kpoints.kpts == [(1,1,1)] and 
-          kpoints.kpts_shift == (0, 0, 0)):
+    elif (
+        kpoints.style.name == "Gamma"
+        and kpoints.kpts == [(1, 1, 1)]
+        and kpoints.kpts_shift == (0, 0, 0)
+    ):
         return "vasp_gam"
     else:
         return "vasp_std"
+
 
 # Function to run VASP calculation
 def run_vasp_calculation():
     # Get the VASP executable type
     vasp_exec = get_vasp_exec_type()
-    
+
     # Determine number of tasks
     ntasks = os.environ.get("NTASKS", str(DEFAULT_NTASKS))
-    
+
     # Determine partition
     partition = os.environ.get("PARTITION", DEFAULT_PARTITION)
-    
+
     # Check if NCORE is specified in INCAR, if not set to DEFAULT_NCORE
-    incar = Incar.from_file("INCAR")
-    if "NCORE" not in incar:
-        incar["NCORE"] = DEFAULT_NCORE
-        incar.write_file("INCAR")
-    
+
+    for i in os.listdir():
+        if i.startswith("INCAR"):
+            incar = Incar.from_file(i)
+            if "NCORE" not in incar:
+                incar["NCORE"] = DEFAULT_NCORE
+                incar.write_file(i)
+
     # Create SLURM script
-    slurm_script = f"""#!/bin/bash
-#SBATCH -p {partition}
-#SBATCH -n {ntasks}
-#SBATCH -N 1
-#SBATCH -o %j.log
-#SBATCH --threads-per-core=1
-ulimit -s unlimited
-dos2unix POSCAR
-singularity exec {SIF_PATH} mpirun {VASP_PATH}{vasp_exec}
-"""
-    
+    # slurm_script = f"""#!/bin/bash
+    # #SBATCH -p {partition}
+    # #SBATCH -n {ntasks}
+    # #SBATCH -N 1
+    # #SBATCH -o %j.log
+    # #SBATCH --threads-per-core=1
+    # ulimit -s unlimited
+    # dos2unix POSCAR
+    # singularity exec {SIF_PATH} mpirun {VASP_PATH}{vasp_exec}
+    # """
+
+    if os.path.exists("INCAR_2"):
+        slurm_script = """#!/bin/bash
+    #SBATCH -p {partition}
+    #SBATCH -n {ntasks}
+    #SBATCH -N 1
+    #SBATCH -o %j.log
+    #SBATCH --threads-per-core=1
+    ulimit -s unlimited
+    dos2unix POSCAR
+    singularity exec {SIF_PATH} mpirun {VASP_PATH}{vasp_exec}
+    cp INCAR_2 INCAR
+    singularity exec {SIF_PATH} mpirun {VASP_PATH}{vasp_exec}
+    """
+    else:
+        
+        slurm_script = """#!/bin/bash
+    #SBATCH -p {partition}
+    #SBATCH -n {ntasks}
+    #SBATCH -N 1
+    #SBATCH -o %j.log
+    #SBATCH --threads-per-core=1
+    ulimit -s unlimited
+    dos2unix POSCAR
+    singularity exec {SIF_PATH} mpirun {VASP_PATH}{vasp_exec}
+    """
+
+    slurm_script = slurm_script.format(
+        partition=partition, ntasks=ntasks, vasp_exec=vasp_exec
+    )
+
     # Write SLURM script to file
     with open("run_vasp.sh", "w") as f:
         f.write(slurm_script)
-    
+
     # Make script executable
     os.chmod("run_vasp.sh", 0o755)
-    
+
     # Submit job
     try:
-        result = subprocess.run(["sbatch", "run_vasp.sh"], 
-                               capture_output=True, text=True, check=True)
+        result = subprocess.run(
+            ["sbatch", "run_vasp.sh"], capture_output=True, text=True, check=True
+        )
         print(f"Job submitted successfully: {result.stdout.strip()}")
     except subprocess.CalledProcessError as e:
         print(f"Error submitting job: {e.stderr}")
         sys.exit(1)
+
 
 if __name__ == "__main__":
     run_vasp_calculation()

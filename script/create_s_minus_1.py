@@ -93,6 +93,13 @@ def create_calculation_dir(
             "NSW": 0,
             "ISMEAR": -2,
             "NUPDOWN": nupdown_new,
+            "PREC": "Normal",
+            "EDIFF": 1e-6,
+            "ADDGRID": False,
+            "LDMATRIX": False,
+            "LCHARG": True,
+            "LWAVE": True,
+
         }
     )
     incar.pop("NUPDOWN")
@@ -107,6 +114,16 @@ def create_calculation_dir(
 
     # 写入新的INCAR
     incar.write_file(incar_path)
+    incar.write_file(f"{incar_path}_1")
+
+    incar.update(
+        {
+            "LDMATRIX": True,
+        }
+    )
+
+    incar.write_file(f"{incar_path}_2")
+
     print(f"更新 {dir_name}/INCAR 完成")
     print(f"  NUPDOWN: {nupdown_original} -> {nupdown_new}")
     print(f"  FERWE: {incar['FERWE']}")
@@ -140,7 +157,7 @@ def main():
     print(f"使用参数: NELECT = {nelect_original}, NUPDOWN = {nupdown_original}")
     print("=" * 50)
 
-    for i in np.arange(0, 1, 0.1):
+    for i in np.arange(0, 1.01, 0.1):
         create_calculation_dir(f"s+_{i:.1f}", nupdown_original, nelect_original, change_occ=i, swap_fermi=False)
         create_calculation_dir(f"s-_{i:.1f}", nupdown_original, nelect_original, change_occ=i, swap_fermi=True)
 
