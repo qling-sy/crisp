@@ -134,7 +134,7 @@ def run_vasp():
     """运行VASP计算"""
     current_dir = os.getcwd()
     for path in os.listdir(current_dir):
-        if path.startswith("s+") or path.startswith("s-"):
+        if path.startswith("s+_") or path.startswith("s-_"):
             print(f"进入目录: {path}")
             os.chdir(path)
             print("执行 run_vasp.py")
