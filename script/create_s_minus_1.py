@@ -90,7 +90,7 @@ def create_calculation_dir(
             "BMIX": BMIX,
             "BMIX_MAG": BMIX_MAG,
             "LDMATRIX": True,
-            "NELM": 200,
+            "NELM": 50,
             "NSW": 0,
             "ISMEAR": -2,
             "NUPDOWN": nupdown_new,
