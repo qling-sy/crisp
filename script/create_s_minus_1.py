@@ -78,28 +78,29 @@ def create_calculation_dir(
     nupdown_new = nupdown_original - 2
     nelect_half = int(nelect_original / 2)
     AMIX = 0.02
-    BMIX = 0.001
-    AMIX_MAG = 0.8
-    BMIX_MAG = 0.8
+    AMIX_MAG = 0.4
+    # BMIX = 0.001
+    # BMIX_MAG = 0.8
     # 基本参数设置
     incar.update(
         {
-            "ALGO": "All",
+            "ALGO": "F",
             "AMIX": AMIX,
             "AMIX_MAG": AMIX_MAG,
-            "BMIX": BMIX,
-            "BMIX_MAG": BMIX_MAG,
+            # "BMIX": BMIX,
+            # "BMIX_MAG": BMIX_MAG,
             "LDMATRIX": True,
-            "NELM": 50,
+            "NELM": 200,
             "NSW": 0,
             "ISMEAR": -2,
             "NUPDOWN": nupdown_new,
             "PREC": "Normal",
-            "EDIFF": 1e-6,
+            "EDIFF": 1e-4,
             "ADDGRID": False,
-            "LDMATRIX": False,
-            "LCHARG": True,
-            "LWAVE": True,
+            "LDMATRIX": True,
+            "LCHARG": False,
+            "LWAVE": False,
+            "NSIM": 4
         }
     )
     incar.pop("NUPDOWN")
@@ -114,15 +115,15 @@ def create_calculation_dir(
 
     # 写入新的INCAR
     incar.write_file(incar_path)
-    incar.write_file(f"{incar_path}_1")
+    # incar.write_file(f"{incar_path}_1")
 
-    incar.update(
-        {
-            "LDMATRIX": True,
-        }
-    )
+    # incar.update(
+    #     {
+    #         "LDMATRIX": True,
+    #     }
+    # )
 
-    incar.write_file(f"{incar_path}_2")
+    # incar.write_file(f"{incar_path}_2")
 
     print(f"更新 {dir_name}/INCAR 完成")
     print(f"  NUPDOWN: {nupdown_original} -> {nupdown_new}")

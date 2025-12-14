@@ -5,6 +5,7 @@
     "vasp": {
         "normal": "vasp_compute.sh",
         "vtst": "vtst_compute.sh"
+		"zfs": "vasp_compute.sh",
     },
     "bias": 0,
     "host": "micro"

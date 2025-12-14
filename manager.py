@@ -92,7 +92,7 @@ def getResponseInteractive(shellInteractive, command):
         if shellInteractive.recv_ready():
             response = reform_ANSI(shellInteractive.recv(1024).decode(errors="ignore"))
             count = 0
-        elif count > 5 + loop*2:
+        elif count > 15 + loop*2:
             break
         else:
             count += 1
@@ -308,7 +308,7 @@ class server:
         port = tarServer.hostInfo["port"]
         username = tarServer.hostInfo["username"]
         ip = tarServer.hostInfo["ip"]
-        command = f"rsync {'--max-size=100m' if limited else ''} -auv -e 'ssh -p {port}' {srcPath} {username}@{ip}:{tarPath}; "
+        command = f"rsync {'--max-size=10m' if limited else ''} -auv -e 'ssh -p {port}' {srcPath} {username}@{ip}:{tarPath}; "
         command = (
             command.replace("(", r"\(")
             .replace(")", r"\)")
