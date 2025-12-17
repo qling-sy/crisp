@@ -77,29 +77,28 @@ def create_calculation_dir(
     # 计算新的参数值
     nupdown_new = nupdown_original - 2
     nelect_half = int(nelect_original / 2)
-    AMIX = 0.02
-    AMIX_MAG = 0.4
+    # AMIX = 0.02
+    # AMIX_MAG = 0.4
     # BMIX = 0.001
     # BMIX_MAG = 0.8
     # 基本参数设置
     incar.update(
         {
-            "ALGO": "F",
-            "AMIX": AMIX,
-            "AMIX_MAG": AMIX_MAG,
+            "ALGO": "N",
+            # "AMIX": AMIX,
+            # "AMIX_MAG": AMIX_MAG,
             # "BMIX": BMIX,
             # "BMIX_MAG": BMIX_MAG,
-            "LDMATRIX": True,
-            "NELM": 200,
+            "NELM": 500,
             "NSW": 0,
             "ISMEAR": -2,
             "NUPDOWN": nupdown_new,
             "PREC": "Normal",
-            "EDIFF": 1e-4,
+            "EDIFF": 1e-6,
             "ADDGRID": False,
-            "LDMATRIX": True,
-            "LCHARG": False,
-            "LWAVE": False,
+            "LDMATRIX": False,
+            "LCHARG": True,
+            "LWAVE": True,
             "NSIM": 4
         }
     )
@@ -115,15 +114,19 @@ def create_calculation_dir(
 
     # 写入新的INCAR
     incar.write_file(incar_path)
-    # incar.write_file(f"{incar_path}_1")
+    incar.write_file(f"{incar_path}_1")
 
-    # incar.update(
-    #     {
-    #         "LDMATRIX": True,
-    #     }
-    # )
+    incar.update(
+        {
+            "LDMATRIX": True,
+            "NELM": 100,
+            "ALGO": "A",
+            "LCHARG": False,
+            "LWAVE": False,
+        }
+    )
 
-    # incar.write_file(f"{incar_path}_2")
+    incar.write_file(f"{incar_path}_2")
 
     print(f"更新 {dir_name}/INCAR 完成")
     print(f"  NUPDOWN: {nupdown_original} -> {nupdown_new}")
@@ -139,7 +142,7 @@ def run_vasp():
             print(f"进入目录: {path}")
             os.chdir(path)
             print("执行 run_vasp.py")
-            subprocess.run(["run_vasp.py"])
+            # subprocess.run(["run_vasp.py"])
             os.chdir(current_dir)
             print("返回上级目录\n")
 
