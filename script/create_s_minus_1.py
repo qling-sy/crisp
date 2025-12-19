@@ -99,7 +99,7 @@ def create_calculation_dir(
             "LDMATRIX": False,
             "LCHARG": True,
             "LWAVE": True,
-            "NSIM": 4
+            "NSIM": 16
         }
     )
     incar.pop("NUPDOWN")
@@ -123,6 +123,7 @@ def create_calculation_dir(
             "ALGO": "A",
             "LCHARG": False,
             "LWAVE": False,
+            "ICHARG": 11
         }
     )
 
