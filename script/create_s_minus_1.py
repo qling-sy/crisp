@@ -94,7 +94,7 @@ def create_calculation_dir(
             "ISMEAR": -2,
             "NUPDOWN": nupdown_new,
             "PREC": "Normal",
-            "EDIFF": 1e-6,
+            "EDIFF": 1e-5,
             "ADDGRID": False,
             "LDMATRIX": False,
             "LCHARG": True,
@@ -120,6 +120,7 @@ def create_calculation_dir(
         {
             "LDMATRIX": True,
             "NELM": 100,
+            "EDIFF": 1e-6,
             "ALGO": "A",
             "LCHARG": False,
             "LWAVE": False,
@@ -143,7 +144,7 @@ def run_vasp():
             print(f"进入目录: {path}")
             os.chdir(path)
             print("执行 run_vasp.py")
-            # subprocess.run(["run_vasp.py"])
+            subprocess.run(["future", "vasp"])
             os.chdir(current_dir)
             print("返回上级目录\n")
 
